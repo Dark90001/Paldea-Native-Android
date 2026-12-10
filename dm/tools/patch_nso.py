@@ -178,6 +178,12 @@ CUTS = {
     (0x2c3c0f4, '4800c0f2', '1404a2d2', 'nninitStartup GlobalHeap size: movk x8,#2,lsl #32 → mov x20,#0x10200000 (DebugHeap 128 MB + the 130 MB gap)'),
     (0x2c3c0f8, '8102088b', '010114cb', 'nninitStartup GlobalHeap size: add x1,x20,x8 (programSize + 8.64 GB) → sub x1,x8,x20 (allocatable − 258 MB)'),
     (0x2c3c118, '1401098b', '1400a1d2', 'nninitStartup DebugHeap size: add x20,x8,x9 (allocatable − 8.77 GB) → mov x20,#0x8000000 (128 MB)'),
+    # Found by session 30: two of the ~2.07 GB the program maps before graphics init. The Switch 1 program has neither.
+    (0x518c24, '0100a852', '0102a052', 'fs EnableGlobalFileDataCache buffer (main+0x518bf8): mov w1,#0x40000000 (1 GB) → mov w1,#0x100000 (1 MB; the host fs ignores the buffer)'),
+    (0x518c54, '0800a852', '0802a052', 'fs EnableGlobalFileDataCache buffer size: mov w8,#0x40000000 → mov w8,#0x100000'),
+    (0x518c58, '0100a852', '0102a052', 'fs EnableGlobalFileDataCache buffer size: mov w1,#0x40000000 → mov w1,#0x100000'),
+    (0x4cd2d8, '0800a452', '0820a052', 'Gfx2 ResourceType::Driver heap (main+0x4cd190): mov w8,#0x20000000 (512 MB) → mov w8,#0x1000000 (16 MB; only nv::SetGraphicsAllocator userdata, unused by the host)'),
+    (0x4cd318, 'e8ffa372', 'e81fa072', 'Gfx2 ResourceType::Driver heap usable: movk w8,#0x1fff,lsl #16 → movk w8,#0xff,lsl #16 (0xffff50)'),
   ],
   # Pokémon Legends: Arceus 1.1.1 (v262144) sdk (SDK 11): the same node area cut. The constructor is at sdk+0x34e038 (AddressRegionManager::AddressRegionManager, limit = alias start + 0x3fe00000
   # at +0x10, the area registered as occupied at +0x34e0e4)
