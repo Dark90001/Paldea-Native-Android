@@ -168,3 +168,19 @@ NVN state objects (polygon/blend/... state) are written and read only by the hos
 - **palg_\* / paleg_\* / palh_\* / palf_\* / pali_\* / palj_\* / palx_\* / pale_\*.** Their structs (GF draw record, ctx, resolver `(r, 0)` with the owner at +0x130, the 9-stage tables, the queue/window/device objects) have not been compared field by field for every host read. pale_draw is the next candidate: it needs pale_res -> `GR_FN(0x1596c0)(r, 0)`, owner +0x130, and helpers 0x2ade354/0x2ade3c4/0x2ade480.
 - **palk_\*** (S1 code translated to C) need retranslating from S2.
 - **Builtins:** dynres and fps patches (0x18060 orig word 0x110006a1, 0x3f82c/0x3f834, step 0x308bb90; the dynres sites are missing), pal_lua60 and pal_quality.
+
+## Phase 3 (618f73e3, 0c0e3b69)
+
+### "recorded again" at S2 startup: ours, fixed
+gr_nvn_submit used a fixed ring of 16 submission lists. At S2 startup more than 16 submissions are queued before the replay thread runs, the ring wraps, and gr drops the submission (the 10 RED lines were only the log cap). A called CB list re-recorded while a queued submission still refers to it was a second, latent race. Fix (gr_rec.c, DM_GR_HOLD, default on for game 5 only): submission lists come from a pool (4096), each holds a ref on the CB lists it calls; a CB list with refs is retired at its next begin and the CB gets a fresh list; refs drop when the replay thread has run the submission. S1 keeps the old ring unless DM_GR_HOLD=1.
+
+### Hook tiers (DM_GR_S2_HOOKS, default 3)
+1. pal_* (17, phase 2).
+2. pale_draw, pale_bind_texture, pale_bind_image, pale_pass_clear, pale_pass_begin_s2. Resolver on S2 is `0x1596c0(r, 0)` (S1 `0xbcbbb0(*(*(r+0x70)+0x110), r+0x30)`); pale_res/paleg_res take it on game 5. Every PS_ GOT entry (page 0x39be) maps through gr_s2_addr; helpers 0x2ade354/0x2ade3c4/0x2ade480/0x2ade178 mapped. pale_pass_begin on S2 is (ps, ctx): no render targets, no clear; viewports copied, scissors = {(int)x,(int)y,(int)(w+1.0),(int)(h+1.0)}, then depth range -> pale_pass_begin_s2.
+3. palg_copy_image, palg_clear_color, palg_clear_depth_stencil, palg_downsample, palg_barrier, palg_barrier_order (mask 0x149c0 on S2, 0x49c0 on S1), palg_set_line_width, palg_set_render_targets. CB at +0xd0 (PALG_CB). S2 clear_depth_stencil aborts on an invalid mode; the C does too on game 5.
+
+### BufferMap GOT
+gr_set_main writes &gr_bufmap_slot to GOT 0x39be8e8 on game 5 (9 GOT users). The 11 direct ADRP users of 0x3b097b8 still read the game variable.
+
+### Frame rate (loader.c pal_s2_fps, build e91d29b5)
+Frame code 0x17f60: 0x18044 `LDRSB W21,[X10,#0x20]` = frame-time index (0 on S2 = 60 fps; present interval W21+1 at 0x18060). 0x18048 `LDRB W10,[X10,#0x21]` = the game's own variable step (index from measured frame time, 16.67/33.33/50/66.67 ms -> 1..4; step = table 0x308bb88 via GOT 0x39b4ce0). Default: 0x18044 -> `MOV W21,#1` (locked 30). DM_FPS_TARGET=60 instead writes 0x18048 -> `MOV W10,#1` (game's 60 with its own variable step). DM_PAL_S2_FPS=0 leaves both. The second +0x21 read at 0x1808c (long-frame rule) is untouched. No dynres sites on S2; host step 0x308bb90 unused.
