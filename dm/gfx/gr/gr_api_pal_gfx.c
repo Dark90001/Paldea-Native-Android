@@ -221,7 +221,7 @@ void palg_clear_depth_stencil(uint8_t *o, const uint8_t *dsv, float depth, int32
     grc_scissor *sc = gr_nvn_put(cb, GRC_SCISSOR, sizeof *sc);
     if (sc) *sc = (grc_scissor){ 0, 0, 0x7fffffff, 0x7fffffff };
     else NVNCALL(PGV_SCISSOR, nvnCommandBufferSetScissor, void (*)(void *, int32_t, int32_t, int32_t, int32_t))(cb, 0, 0, 0x7fffffff, 0x7fffffff);
-    grc_rt *rt = gr_nvn_put(cb, GRC_RT, sizeof *rt);
+    grc_rt *rt = g_gr_game != 5 ? gr_nvn_put(cb, GRC_RT, sizeof *rt) : NULL;   // (game 5: the view read now, as palg_set_render_targets)
     if (rt) { memset(rt, 0, sizeof *rt); rt->n = 0; rt->depth = dsv; }
     else NVNCALL(PGV_SET_RT, nvnCommandBufferSetRenderTargets, void (*)(void *, int32_t, const void *, const void *, const void *, const void *))
         (cb, 0, NULL, NULL, *(void *const *)(dsv + 8), *(void *const *)(dsv + 0x10));
@@ -257,7 +257,9 @@ void palg_set_line_width(uint8_t *o, float w) {
 //   the game keeps 8 of each on its stack. gr: GRC_RT with the view objects (gr_exec reads the same +8 / +0x10)
 void palg_set_render_targets(uint8_t *o, int32_t n, const uint8_t *const *cv, const uint8_t *dsv) {
     void *cb = PALG_CB(o);
-    grc_rt *g = n >= 0 && n <= 8 ? gr_nvn_put(cb, GRC_RT, sizeof *g) : NULL;
+    // (the Switch 2 program, game 5: the views are read now, by the NVN call, not when the list runs: GRC_RT keeps the view objects and gr_exec read them later,
+    //   by when the Switch 2 program had changed them: every frame black on the S25+ with this hook, the language screen without it, 12-10)
+    grc_rt *g = g_gr_game != 5 && n >= 0 && n <= 8 ? gr_nvn_put(cb, GRC_RT, sizeof *g) : NULL;
     if (g) { memset(g, 0, sizeof *g); g->n = n; for (int32_t i = 0; i < n; i++) g->color[i] = cv[i]; g->depth = dsv; return; }
     const void *tex[8] = { 0 }, *view[8] = { 0 };
     for (int32_t i = 0; i < n && i < 8; i++) if (cv[i]) { tex[i] = *(void *const *)(cv[i] + 8); view[i] = *(void *const *)(cv[i] + 0x10); }
