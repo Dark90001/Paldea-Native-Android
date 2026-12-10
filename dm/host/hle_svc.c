@@ -20,7 +20,9 @@ int dm_is_own_app(uint64_t app) { uint64_t p = dm_program_id(); return app == p 
 // about 4.2 GB in total; on iOS without the "extended virtual addressing" entitlement a single reservation can be at most 6 GB
 // (read on a real device: 6 GB succeeds, 7 GB fails), so it cannot be made any wider --
 // with an 8 GB reservation, builds from developer accounts that cannot sign that entitlement (free accounts) would exit at this step.
-#define RESERVE DM_GAME_MEM_RESERVE   // SMBW: the heap needs only 1.47 GB, so the block stays at 5 GB (the total proven on a real device; a single 6 GB block can be reserved, but Metal etc. still need address space)
+// the guest block's size: the profile's mem_reserve, or 40.6 GB for a Switch 2 program (mem_init)
+static uint64_t g_reserve_sz = DM_GAME_MEM_RESERVE, g_app_pool = DM_GAME_APP_POOL;   // g_app_pool: see APP_POOL
+#define RESERVE g_reserve_sz   // SMBW: the heap needs only 1.47 GB, so the block stays at 5 GB (the total proven on a real device; a single 6 GB block can be reserved, but Metal etc. still need address space)
 static uint8_t *g_as;              // ASLR region base = the whole block
 static uint8_t *g_heap; static size_t g_heap_cur, g_heap_cap;
 // The address range lies entirely within the currently opened (readable and writable) part of the guest heap: such reads need no kernel trap to check, memcpy directly (used where guest memory is read every tick, such as diag.c tk_rd)
@@ -117,7 +119,14 @@ int dm_guest_as_contains(uintptr_t a) { uintptr_t b = (uintptr_t)g_as; return g_
 static void *alias_windows_thread(void *arg);
 static void mem_init(void) {
     if (g_as) return;
-    g_as = mmap(NULL, RESERVE, PROT_NONE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    // A Switch 2 program (0x04 high byte) shares the family's Switch 1 profile, so the block is sized here: Pokémon Scarlet's Switch 2 nninitStartup hands StandardAllocator
+    // 32 GB of virtual address memory (StandardAllocator::Initialize(nullptr, 0x800000000), main+0x8dff60), one address region in the alias region; with Violet's 4.875 GB
+    // alias region it failed and nninitStartup aborted (sdk+0x13c5d8). Upstream's Switch 2 games with the same reservation use alias 0xA00000000 in a 0xA28000000 block
+    // (0400101024F7A000). Only the pages the game commits cost memory (MapPhysicalMemory, held to the pool by mem_map_limit)
+    uint64_t alias_sz = DM_GAME_MEM_ALIAS;
+    { uint64_t dm_program_id(void); if (dm_program_id() >> 56 == 0x04) { g_reserve_sz = 0xA28000000ull; alias_sz = 0xA00000000ull; g_app_pool = 0x240000000ull; } }
+    { const char *e = getenv("DM_APP_POOL"); if (e && *e) g_app_pool = strtoull(e, NULL, 0); }
+    g_as = mmap(NULL, RESERVE, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
     if (g_as == MAP_FAILED) die("reserve guest AS");
     // Fixed partition (all inside the reserved block): alias 2.875 GB, stack 256 MB, heap the remaining 1.625 GB.
     // In newer SDKs the AddressRegionManager always takes 0x3fe00000 (~1 GB) at the start of the alias region as its node area (sdk 0x134728) before handing out regions; with a 512 MB alias region the very first AllocateAddressRegion fails (0x1803).
@@ -125,7 +134,7 @@ static void mem_init(void) {
     //   and resource loading then MapPhysicalMemory's into the alias region after the node area on demand. With a 1.25 GB alias region only about 256 MB was left there, and 3 MB-class layout archives (WipeCourseIn / WipeWarp)
     //   got no address, were skipped, and crashed on a null pointer when used (main +0x373e04). So alias = node area + 1.75 GB + slack; the heap needs only 1.47 GB, and 2.625 GB is plenty.
     // The alias and stack sizes come from the game profile (mem_alias / mem_stack), the heap takes the rest; Mario: alias 0xB8000000, stack 0x10000000 → stack at +0xC8000000, heap at +0xD8000000
-    g_alias = g_as + 0x10000000; g_alias_cap = DM_GAME_MEM_ALIAS;
+    g_alias = g_as + 0x10000000; g_alias_cap = alias_sz;
     g_stack = g_alias + g_alias_cap; g_stack_cap = DM_GAME_MEM_STACK;
     g_heap  = g_stack + g_stack_cap; g_heap_cap  = RESERVE - (size_t)(g_heap - g_as);
     if (!(g_alias_bits = calloc((g_alias_cap >> 18) + 1, sizeof *g_alias_bits))) die("alias region page bitmap calloc");
@@ -138,7 +147,10 @@ static void mem_init(void) {
 // and hands the whole block to its own StandardAllocator (main+0x32137a0) -- so heap size = pool − image footprint, it has only as much as the host reports.
 // Previously 3 GB was reported here and SetHeapSize never failed: the heap was about 150 MB smaller than on the real device, at the run entry peak the main heap had only about 18 MB left, and under high local load a timing shift made a 128 KB request return null,
 // which the guest writes to without a null check (CRASH main+0x1b36138, re-verified after merge with inv_tap).
-#define APP_POOL DM_GAME_APP_POOL   // game profile app_pool (Mario 0xCD500000)
+// game profile app_pool (Mario 0xCD500000); a Switch 2 program gets the Switch 2's 9 GB pool (mem_init): Pokémon Scarlet's Switch 2 nninitStartup commits pool − used
+// at once and asks for more within seconds (Violet's 3.21 GB was full before the title). The pool is bookkeeping: Android backs only the pages the game touches.
+// DM_APP_POOL=bytes (hex or decimal) overrides it
+#define APP_POOL g_app_pool
 static size_t image_bytes(void) { size_t n = 0; for (int i = 0; i < g_nmod; i++) n += g_mod[i].size; return (n + 0x1fffff) & ~(size_t)0x1fffff; }
 // Giant bss (modules with the patch area before the base, patch_nso.py FAR): the image bytes beyond the file part. Used memory was reported as "heap + 64 MB", where the 64 MB covers ordinary modules' code and data (Mario's two modules are about 74 MB together,
 // and the heap it opens = pool − 64 MB − 1.75 GB virtual address memory − 1 MB = 0x5be00000, as on hardware); Metroid Dread's main has about 1.8 GB of bss, the engine's static heap, which the Switch counts as used;
