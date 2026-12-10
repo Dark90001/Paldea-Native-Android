@@ -35,11 +35,22 @@ mem_stack	0x10000000
 app_pool	0xCD500000
 mem_map_limit	on
 
+# ---- NVN driver constant segments (the translator's built-in layout; NVN2's graphics stages keep NVN's tables, its compute lays out c0 per shader) ----
+nvn_tex_base	0x20
+nvn_tex_slots	32
+nvn_samp_base	0x568
+nvn_img_base	0x120
+nvn_img_slots	8
+nvn_ssbo_bases	vs=0x110 ps=0x510 cs=0x310
+
 # ---- Shader split ----
 shader_groups	/arc/=arc
 shader_note	Pokémon Scarlet (Switch 2) shaders: NVN2 / Ampere
 shader_oodle	on
 shader_nvn_capture	on
+# the shader translation chain generation (dm/gfx/chains/chain_tree.py): s2-ampere, upstream nxnative's Ampere / NVN2 translator for Vulkan; its own tables below
+# (found in the player's dump at setup, as Violet's), so its chain is its own and the Switch 1 games' chains stay as they are
+xlate_chain	s2-ampere
 
 # ---- Shared font ----
 shared_font	ttf
@@ -48,9 +59,3 @@ shared_font	ttf
 android_heavy	on
 android_op_mode	handheld
 touch_zlzr	on
-
-# ---- Setup (from the setup work, branch s2-setup) ----
-# setup_until code: the setup unpacks the player's .nup and rewrites its code (patch_nso.py takes the Switch 2 main and sdk as they are: 4 min / 53 s on a PC),
-# then leaves the shader steps out and marks the game ready with no shader pack, for boot bring-up. Remove both lines once the Switch 2 shader translator is in
-setup_until	code
-setup_note	the Switch 2 version's code and shaders are not supported by the setup yet
