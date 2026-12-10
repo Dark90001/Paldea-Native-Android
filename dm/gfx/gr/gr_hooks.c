@@ -17,7 +17,10 @@ void *gr_buffer_map(void *buf) { return GR_HLE(nvnBufferMap, void *(*)(void *))(
 void *gr_bufmap_slot = (void *)gr_buffer_map;
 void gr_set_main(uint8_t *base, int game) {
     g_gr_main = base; g_gr_game = game;
-    if (game == 4) *(void **)(void *)(base + 0x46d8da8) = &gr_bufmap_slot;   // (game 5 keeps its own GOT entry, main+0x39be8e8: the BufferMap redirect is not ported)
+    if (game == 4) *(void **)(void *)(base + 0x46d8da8) = &gr_bufmap_slot;
+    // (Switch 2 program: its GOT entry main+0x39be8e8, read from main.bin: it holds main+0x3b097b8, table B's nvnBufferMap variable, as Switch 1's did main+0x475ce48. 9 of
+    //   its 20 BufferMap calls go through it; the other 11 load the variable directly, which the game's own filler sets to the host's nvnBufferMap: the same function)
+    if (game == 5) *(void **)(void *)(base + 0x39be8e8) = &gr_bufmap_slot;
 }
 // Game 5 (Scarlet's Switch 2 program): a Switch 1 4.0.0 main offset -> the Switch 2 main's, from the map (gr_s2_addr.inc, sorted by the Switch 1 offset). The ported
 //   host functions use only rows checked one by one (s2/notes.md, phase 2); one missing is a porting error, so it stops the game rather than call a wrong address
@@ -366,7 +369,7 @@ void palk_frame_job(void); void palk_main_loop(void); void palk_blend_cache(void
 void pale_draw(const uint8_t *d, uint8_t *ctx); void pale_bind_ubos(const uint8_t *mat, uint8_t *ctx); void pale_bind_ssbo(uint8_t *ctx, uint32_t bits, int32_t slot, const uint8_t *e);
 void pale_bind_textures(const uint8_t *mat, uint8_t *ctx); void pale_bind_texture(uint8_t *ctx, uint32_t bits, int32_t slot, const uint8_t *tex, const uint8_t *smp, int32_t *tid, int32_t *sid);
 void pale_bind_image(uint8_t *ctx, uint32_t bits, int32_t slot, const uint8_t *e); void pale_vertex(const uint8_t *mat, uint8_t *ctx);
-void pale_pass_begin(const uint8_t *ps, void *unused, uint8_t *ctx); void pale_pass_clear(const uint8_t *ps, uint8_t *ctx);
+void pale_pass_begin(const uint8_t *ps, void *unused, uint8_t *ctx); void pale_pass_begin_s2(const uint8_t *ps, uint8_t *ctx); void pale_pass_clear(const uint8_t *ps, uint8_t *ctx);
 void pal_set_texture(uint8_t *o, int32_t slot, int32_t stage, const uint32_t *tex, const uint32_t *smp); void pal_set_shader(uint8_t *o, const uint8_t *sh, int32_t bits);
 // stage 2 (gr_rec.c)
 void grl_add_memory(void *o, void *a, uint64_t b, uint64_t c); void grl_finalize(uint8_t *o, void *device); void grl_begin(uint8_t *o); void grl_end(uint8_t *o);
@@ -392,6 +395,14 @@ void grl_blit(void *o, const void *dst, const int32_t *dreg, const void *src, co
 static const gr_hook_m k_hooks[] = {
 #include "gr_hooks.inc"
 };
+// Scarlet's Switch 2 program (game 5): its hooks in tiers, each ported and checked as a group, so a bad tier can be left out on the phone (DM_GR_S2_HOOKS=<highest
+//   tier applied>; 0 none: the recording only, loader.c). Tier 1: pal_* (nn::gfx 19's CommandBufferImpl methods); 2: pale_* (Game Freak's draw executor, binds and pass)
+enum { GR_S2_TIERS = 2 };
+static int gr_s2_tier(const char *name) {
+    if (!strncmp(name, "pale_", 5)) return 2;
+    if (!strncmp(name, "pal_", 4)) return 1;
+    return 99;   // (not yet in a tier: never applied)
+}
 const gr_hook_t *gr_hook_table(int *n, int game);
 const gr_hook_t *gr_hook_table(int *n, int game) {
     int g = game == 2 ? 1 : game;
@@ -399,9 +410,14 @@ const gr_hook_t *gr_hook_table(int *n, int game) {
     const char *e = getenv("DM_GR"); int mode = e ? atoi(e) : 0;
     if (mode == 2) { const char *r = getenv("DM_RENDERER");   // (gr draws on the native renderer's device: the old engine would show none of it)
         if (!r || strcmp(r, "native")) { LOG("[RED] DM_GR=2 needs DM_RENDERER=native (the game renderer draws on the native renderer): not applied"); *n = 0; return NULL; } }
+    int s2lvl = 0;
+    if (g == 5) { const char *t = getenv("DM_GR_S2_HOOKS"); s2lvl = t && *t ? atoi(t) : GR_S2_TIERS;
+        LOG("[gr] Switch 2 program: hook tiers up to %d of %d (DM_GR_S2_HOOKS%s; 1 nn::gfx command buffer methods, 2 Game Freak's draw executor, binds and pass begin / clears)",
+            s2lvl, GR_S2_TIERS, t && *t ? "" : " unset: all"); }
     const char *off = getenv("DM_GR_OFF");   // (DM_GR_OFF=name,name: those host functions left out, the game's own run; for finding a bad port on the phone)
     for (unsigned i = 0; i < sizeof k_hooks / sizeof k_hooks[0]; i++) {
         if (k_hooks[i].mode != mode || k_hooks[i].game != g) continue;
+        if (g == 5 && gr_s2_tier(k_hooks[i].h.name) > s2lvl) continue;
         if (off) { const char *n = k_hooks[i].h.name, *p = off; size_t ln = strlen(n); int skip = 0;
             while ((p = strstr(p, n))) { if ((p == off || p[-1] == ',') && (p[ln] == 0 || p[ln] == ',')) { skip = 1; break; } p += ln; }
             for (const char *q = off; !skip && *q; ) {   // (an entry ending in '*': every host function whose name starts so, e.g. DM_GR_OFF=palk_*,palx_*: a group at a time)

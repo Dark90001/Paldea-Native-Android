@@ -188,12 +188,15 @@ static int maps_report_locked(int quiet_below) {
         LOG("[gr]   %d x %lu KB %s", cnt[b], sz[b] >> 10, nm[b]); cnt[b] = -cnt[b]; }
     return total;
 }
+static void hold_sub_done(gr_list *l);   // (below: the hold)
 void gr_rq_run(const void *l, const void *nvn, uint64_t serial);
 void gr_rq_run(const void *l, const void *nvn, uint64_t serial) {   // (the replay thread: a submission queued by grl_execute)
     if (!l) { gr_exec_submit_nvn(nvn); return; }
     const gr_list *gl = l;
-    if (gl->serial != serial || gl->recording) { static _Atomic int n; if (atomic_fetch_add(&n, 1) < 10) LOG("[RED] DM_GR=2: a list was recorded again before its queued submission ran: left out"); return; }
+    if (gl->serial != serial || gl->recording) { static _Atomic int n; int k = atomic_fetch_add(&n, 1) + 1;
+        if (k <= 10 || (k & (k - 1)) == 0) LOG("[RED] DM_GR=2: a list was recorded again before its queued submission ran: left out (%d so far)", k); return; }
     gr_exec_submit(gl);
+    if (gl->sub) hold_sub_done((gr_list *)gl);
 }
 void grl_execute(void *queue, const void *o, uint8_t *fence) {
     const gr_list *l = gr_list_of(o);
@@ -352,10 +355,52 @@ static gr_list *cb_list(const void *cb, int make) {   // the gr list an NVN comm
     if (make && !l) { static int once; if (!once++) LOG("[RED] DM_GR=2: more than %d NVN command buffers: the rest record as NVN", CBN); }
     return l;
 }
+// The hold (DM_GR_HOLD; on by default for Scarlet's Switch 2 program only, game 5, so the Switch 1 games run as before): an NVN command handle is a snapshot (the
+//   game may record the command buffer again while a queued submission or another recording still calls the old handle; NVN runs the old commands), but gr
+//   reuses one list per command buffer. With the hold, a list that is still called (refs: the recordings that call it and the queued submissions) is set aside
+//   when its command buffer begins again (retired, its recording intact), and the command buffer records into a free list; a retired list goes back to the free
+//   lists once nothing calls it. QueueSubmitCommands' submission lists come from the same free lists, never reused while queued (the fixed ring of 16 was, at the
+//   Switch 2 program's start: "recorded again before its queued submission ran")
+static pthread_mutex_t g_holdmu = PTHREAD_MUTEX_INITIALIZER;
+static gr_list *g_pool[4096]; static int g_npool, g_nlists; static _Atomic uint64_t g_detach;
+static int hold_on(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_GR_HOLD"); v = e && *e ? atoi(e) == 1 : g_gr_game == 5;
+        if (nvn_mode()) LOG("[gr] hold of called recordings %s (DM_GR_HOLD %s)", v ? "on" : "off", e && *e ? e : g_gr_game == 5 ? "unset: on for the Switch 2 program" : "unset: off"); } return v; }
+static gr_list *list_new(void) { gr_list *l = calloc(1, sizeof *l); if (!l) abort(); l->magic = GR_LIST_MAGIC; l->first = chunk_new(); *(uint8_t **)(l->first + CHUNK - 8) = NULL; return l; }
+static gr_list *hold_take(void) { if (g_npool) return g_pool[--g_npool]; g_nlists++; return list_new(); }   // (g_holdmu held)
+static void hold_unref(gr_list *c);
+static void hold_release_calls(gr_list *l) { for (int i = 0; i < l->ncalls; i++) hold_unref(l->calls[i]); l->ncalls = 0; }   // (g_holdmu held)
+static void hold_unref(gr_list *c) {   // (g_holdmu held)
+    if (--c->refs > 0 || !c->retired) return;
+    c->retired = 0; hold_release_calls(c);
+    if (g_npool < (int)(sizeof g_pool / sizeof *g_pool)) g_pool[g_npool++] = c;   // (else kept as it is: a few lists more)
+}
+static void hold_add_call(gr_list *l, gr_list *g) {   // (g_holdmu held)
+    if (l->ncalls == l->capcalls) { l->capcalls = l->capcalls ? 2 * l->capcalls : 8; l->calls = realloc(l->calls, (size_t)l->capcalls * sizeof *l->calls); if (!l->calls) abort(); }
+    l->calls[l->ncalls++] = g; g->refs++;
+}
+static void cb_set(const void *cb, gr_list *nl) {   // the command buffer records into nl from now on
+    uint32_t s = (uint32_t)(((uintptr_t)cb >> 4) * 0x9e3779b97f4a7c15ull >> 49) & (CBN - 1);
+    pthread_mutex_lock(&g_cbmu);
+    for (uint32_t k = 0; k < CBN; k++, s = (s + 1) & (CBN - 1)) if (g_cbk[s] == cb) { g_cbl[s] = nl; break; }
+    pthread_mutex_unlock(&g_cbmu);
+}
+// (a submission list the replay thread has run, or one run at once: its calls let go, back to the free lists)
+static void hold_sub_done(gr_list *l) { pthread_mutex_lock(&g_holdmu); hold_release_calls(l); l->sub = 0; if (g_npool < (int)(sizeof g_pool / sizeof *g_pool)) g_pool[g_npool++] = l; pthread_mutex_unlock(&g_holdmu); }
 int gr_nvn_begin(void *cb);
 int gr_nvn_begin(void *cb) {
     if (!nvn_mode()) return 0;
     gr_list *l = cb_list(cb, 1); if (!l) return 0;
+    if (hold_on()) {
+        pthread_mutex_lock(&g_holdmu);
+        if (l->refs > 0) {   // (still called: its recording stays as it is, the command buffer gets another list)
+            gr_list *nl = hold_take(); l->retired = 1; cb_set(cb, nl);
+            uint64_t d = atomic_fetch_add(&g_detach, 1) + 1;
+            if (d <= 3 || (d & (d - 1)) == 0) LOG("[gr] hold: a command buffer recorded again while %d recording(s) / queued submission(s) still call its last recording: kept (%llu so far, %d lists, %d free)",
+                                                   l->refs, (unsigned long long)d, g_nlists, g_npool);
+            l = nl;
+        } else hold_release_calls(l);
+        pthread_mutex_unlock(&g_holdmu);
+    }
     l->cur = l->first; l->end = l->first + CHUNK - 8; l->bytes = l->ncmd = l->ndraw = 0; l->recording = 1; l->cacheable = -1;
     l->serial = atomic_fetch_add(&g_serial, 1) + 1;
     return 1;
@@ -375,6 +420,7 @@ int gr_nvn_call(void *cb, uint64_t handle) {   // 1: recorded as a call of a gr 
     const gr_list *g = as_list(handle); if (!g) return 0;
     gr_list *l = cb_list(cb, 0); if (!l || !l->recording) { static int once; if (!once++) LOG("[RED] DM_GR=2: a gr list called from an NVN command buffer that is not recording into gr: left out"); return 1; }
     PUT(l, GRC_CALL, grc_call)->list = g;
+    if (hold_on()) { pthread_mutex_lock(&g_holdmu); hold_add_call(l, (gr_list *)g); pthread_mutex_unlock(&g_holdmu); }
     return 1;
 }
 // QueueSubmitCommands: the n handles become one submission (a list of calls, from a ring that outlives the replay queue's lag), in order with fences and presents
@@ -383,7 +429,9 @@ int gr_nvn_submit(int n, const uint64_t *h) {
     if (!nvn_mode()) return 0;
     enum { SR = 16 }; static gr_list *ring[SR]; static unsigned ri; static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
     pthread_mutex_lock(&mu);
-    gr_list *l = ring[ri % SR]; if (!l) { l = calloc(1, sizeof *l); if (!l) abort(); l->magic = GR_LIST_MAGIC; l->first = chunk_new(); *(uint8_t **)(l->first + CHUNK - 8) = NULL; ring[ri % SR] = l; } ri++;
+    int hold = hold_on(); gr_list *l = NULL;
+    if (hold) { pthread_mutex_lock(&g_holdmu); l = hold_take(); l->sub = 1; for (int i = 0; i < n; i++) { gr_list *g = (gr_list *)as_list(h[i]); if (g) hold_add_call(l, g); } pthread_mutex_unlock(&g_holdmu); }
+    else { l = ring[ri % SR]; if (!l) { l = calloc(1, sizeof *l); if (!l) abort(); l->magic = GR_LIST_MAGIC; l->first = chunk_new(); *(uint8_t **)(l->first + CHUNK - 8) = NULL; ring[ri % SR] = l; } ri++; }
     l->cur = l->first; l->end = l->first + CHUNK - 8; l->bytes = l->ncmd = l->ndraw = 0; l->recording = 1; l->cacheable = -1; l->serial = atomic_fetch_add(&g_serial, 1) + 1;
     for (int i = 0; i < n; i++) {
         const gr_list *g = as_list(h[i]);
@@ -393,7 +441,7 @@ int gr_nvn_submit(int n, const uint64_t *h) {
     grc_hdr *e = (grc_hdr *)l->cur; e->op = GRC_END; e->size = 8; l->recording = 0;
     pthread_mutex_unlock(&mu);
     extern int nvn_rq_gr(const void *l, const void *nvn, uint64_t serial) __attribute__((weak));
-    if (!(nvn_rq_gr && nvn_rq_gr(l, NULL, l->serial))) gr_exec_submit(l);
+    if (!(nvn_rq_gr && nvn_rq_gr(l, NULL, l->serial))) { gr_exec_submit(l); if (hold) hold_sub_done(l); }
     return 1;
 }
 // gr's own commands from a host version of one of Game Freak's functions (gr_api_arc.c), into the list the NVN command buffer records into; NULL: not recording into gr

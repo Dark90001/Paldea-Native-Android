@@ -43,6 +43,8 @@ typedef struct gr_list {
     int8_t cacheable;         // gr_exec: -1 not yet known for this recording, 0 / 1 (reset at every begin)
     uint64_t seen_serial;     // gr_exec: the recording last called (a secondary is kept only for one called again: most lists are recorded anew every frame)
     int8_t vol_hint;          // gr_exec: its secondary read the game's memory once (one frame only): from then on recorded into the pass's own (kept across recordings)
+    // (gr_rec.c NVN mode with the hold on: what still calls this recording, and what it calls; a list re-recorded while called keeps its old recording elsewhere)
+    int32_t refs, ncalls, capcalls; uint8_t retired, sub; struct gr_list **calls;
 } gr_list;
 
 // Payloads (immediately after the header)
