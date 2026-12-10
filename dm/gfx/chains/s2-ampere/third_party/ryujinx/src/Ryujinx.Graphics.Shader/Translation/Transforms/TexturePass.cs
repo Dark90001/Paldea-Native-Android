@@ -298,7 +298,9 @@ namespace Ryujinx.Graphics.Shader.Translation.Transforms
 
             bool supportsRuntimeOffset = hasOffsets
                 ? gpuAccessor.QueryHostSupportsNonConstantTextureGatherOffsets()
-                : gpuAccessor.QueryHostSupportsNonConstantTextureOffset();
+                : gpuAccessor.QueryHostSupportsNonConstantTextureOffset() && (texOp.Flags & TextureFlags.Gather) != 0;
+            // s2-ampere: Vulkan takes a non-constant Offset image operand on gathers only (VUID-RuntimeSpirv-Offset-10213, without maintenance8), so a sample or fetch
+            // with a register offset is lowered below (a fetch: the offset added to its integer coordinates, exact). Scarlet Switch 2's abd67260d710b0a0 (texelFetchOffset)
             bool hasInvalidOffset = needsOffsetsEmulation || ((hasOffset || hasOffsets) && !supportsRuntimeOffset);
 
             bool isBindless = (texOp.Flags & TextureFlags.Bindless) != 0;

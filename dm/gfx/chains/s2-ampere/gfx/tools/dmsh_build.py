@@ -283,17 +283,41 @@ def main_rec(mi, o):
     if g < 0 or mi[o:o + 4] != bytes.fromhex('34127698'): sys.exit(f'[RED] main image @{o:#x} is not the control section of an embedded shader (MAIN={MAIN})')
     return bytes(0x38) + mi[g:o + 0x880]
 
+# s2-ampere: the host subgroup size the warp code is translated for (Program.cs QueryHostSubgroupSize): 128 = each 32 lanes of a subgroup are one warp, right on Adreno's 64 / 128
+SUBGROUP = int(os.environ.get('XLATE_SUBGROUP', '128'))
 # NVN2 (Switch 2, chain generation s2-ampere; after upstream nxnative's dmsh_build.py job_for at d1d5a85c3, MIT). The graphics stages keep NVN's c0 storage buffer tables
 # (0x110 vertex, 0x510 pixel); NVN2 compute lays out its own c0 per shader (control +0xa9..+0xba, QueryAmpereComputeC0Layout: the translator maps its push region to c[24]
 # and its storage table to c0 + 0x10 + 0x10 r, as upstream's DMSH_C0_SSBO_CS for NVN2). finish() hands that base to reflect() as res['ssbo_base']
 NVN2_C0_SSBO_CS = 0x10
 PUSH_BANK = 24   # NVN2 push constants (nvnCommandBufferPush*Constants): read as c[24] + 0x100 b for push block b (upstream dmsh_abi.h DMSH_PUSH_BANK / DMSH_PUSH_SIZE)
 SKIP = {}   # key → why it is not translated (task / mesh stages: the Vulkan replay has no mesh shading)
+def nvn2_tf_buffers(ctl):
+    """The per-buffer form of the NVN2 transform feedback table (control +0xc4 start, +0xc8 end), measured on Pokémon Scarlet Switch 2's 64 skinning vertex shaders (control
+    version 0xc9): u32 1, then for n buffers a u16 stride each, a u8 0 each (stream) and a u8 entry count each, then the entries, 3 bytes each: the output as 0x20 + n (generic
+    output n, as the Switch 1 control section's tf_layout), the first component, the component count; zero padding to 8 bytes. The table has no buffer count, so every n of
+    1..4 is tried and exactly one must read as that form (n = 3 there: generic outputs 0, 1, 2, xyz each, stride 12, one buffer each: position, normal, tangent). Only one entry
+    per buffer from x on, stride 4 x count, as tf_layout takes: → [[output, components, stride] per buffer, [] for an unused one], or None"""
+    if len(ctl) < 0xcc: return None
+    st, en = struct.unpack_from('<II', ctl, 0xc4); t = ctl[st:en]
+    if not st or len(t) < 8 or struct.unpack_from('<I', t, 0)[0] != 1: return None
+    fits = []
+    for n in range(1, 5):
+        o = 4 + 4 * n
+        if o > len(t): break
+        strides = struct.unpack_from(f'<{n}H', t, 4); streams = t[4 + 2 * n:4 + 3 * n]; counts = t[4 + 3 * n:o]
+        if any(streams) or any(c != 1 for c in counts) or o + 3 * n > len(t) or any(t[o + 3 * n:]): continue
+        ent = [t[o + 3 * i:o + 3 * i + 3] for i in range(n)]
+        if any(not 0x20 <= e[0] < 0x40 or e[1] != 0 or not 1 <= e[2] <= 4 or strides[i] != 4 * e[2] for i, e in enumerate(ent)): continue
+        fits.append([[e[0] - 0x20, e[2], strides[i]] for i, e in enumerate(ent)] + [[]] * (4 - n))
+    return fits[0] if len(fits) == 1 else None
+
 def nvn2_tf(key, ctl):
     """An NVN2 vertex shader's transform feedback (dmsh_ampere.transform_feedback, scalar outputs) in this build's form [[output, components, stride], [], [], []]: only one output
     captured from x on in one buffer has that form; any other gets a red line and no capture entry point, as tf_layout does"""
     try: t = dmsh_ampere.transform_feedback(ctl)
-    except ValueError as e: print(f'[RED] {key}: {e}: no capture entry point', flush=True); return None
+    except ValueError as e:
+        if (per_buffer := nvn2_tf_buffers(ctl)): return per_buffer
+        print(f'[RED] {key}: {e}: no capture entry point', flush=True); return None
     if not t: return None
     outs = t[0]['outputs']; loc = outs[0][0]
     if any(o[0] != loc or o[1] != i for i, o in enumerate(outs)) or len(outs) > 4:
@@ -307,7 +331,7 @@ def job_for(key, name, rec, w):
         # its c1 segment lies between control +0x40 and +0x44
         if stage in ('ts', 'ms'): SKIP[key] = f'NVN2 {stage} (task / mesh) stage: the Vulkan replay has no mesh shading'; return None, b''
         ctl = rec[ci:]; c1 = dmsh_ampere.c1_segment(ctl, code); code = code[:dmsh_ampere.inst_len(ctl)]
-        extra = {'arch': 'sm86'}
+        extra = {'arch': 'sm86', 'subgroup_size': SUBGROUP}
         if stage == 'vs' and (tf := nvn2_tf(key, ctl)): extra['tf'] = tf
         if stage == 'cs':   # its c0 layout: words of the eight push blocks (+0xa9..+0xb0), entries of the uniform, storage and texture tables (+0xb1..+0xb6, +0xba)
             push = [4 * words for words in ctl[0xa9:0xb1]]
@@ -329,7 +353,7 @@ def job_for(key, name, rec, w):
         code = code[0x100:]
     cp = os.path.join(w, key + '.bin'); open(cp, 'wb').write(code)
     tf = tf_layout(key, rec[ci:]) if stage == 'vs' else None
-    j = {'key': key, 'stage': stage, 'code': cp, 'tex': {}, 'img': {}, 'attr': {}, 'fout': {}, 'c1': c1.hex(), **({'tf': tf} if tf else {}),
+    j = {'key': key, 'stage': stage, 'code': cp, 'tex': {}, 'img': {}, 'attr': {}, 'fout': {}, 'c1': c1.hex(), **({'tf': tf} if tf else {}), 'subgroup_size': SUBGROUP,
          'debug': os.environ.get('XLATE_DEBUG', '1') != '0', 'reduced': os.environ.get('XLATE_REDUCED', '1') == '1'}   # translation options (see dmsh_xlate/Program.cs); relaxed precision is on by default (GPU float last-bit error does not enter game state, whole frame −26% on the second Mac)   # c1: used by the translator to read indirect jump tables
     if key not in FACTS: j['pc_missing'] = True; return j, c1   # not in the answer table: queries use defaults (listed separately in the summary)
     j.update(FACTS[key])
