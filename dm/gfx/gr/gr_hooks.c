@@ -17,7 +17,18 @@ void *gr_buffer_map(void *buf) { return GR_HLE(nvnBufferMap, void *(*)(void *))(
 void *gr_bufmap_slot = (void *)gr_buffer_map;
 void gr_set_main(uint8_t *base, int game) {
     g_gr_main = base; g_gr_game = game;
-    if (game == 4) *(void **)(void *)(base + 0x46d8da8) = &gr_bufmap_slot;
+    if (game == 4) *(void **)(void *)(base + 0x46d8da8) = &gr_bufmap_slot;   // (game 5 keeps its own GOT entry, main+0x39be8e8: the BufferMap redirect is not ported)
+}
+// Game 5 (Scarlet's Switch 2 program): a Switch 1 4.0.0 main offset -> the Switch 2 main's, from the map (gr_s2_addr.inc, sorted by the Switch 1 offset). The ported
+//   host functions use only rows checked one by one (s2/notes.md, phase 2); one missing is a porting error, so it stops the game rather than call a wrong address
+static const uint64_t k_s2_addr[][2] = {
+#include "gr_s2_addr.inc"
+};
+uint64_t gr_s2_off(uint64_t off) {
+    size_t lo = 0, hi = sizeof k_s2_addr / sizeof k_s2_addr[0];
+    while (lo < hi) { size_t mid = (lo + hi) / 2; if (k_s2_addr[mid][0] < off) lo = mid + 1; else hi = mid; }
+    if (lo < sizeof k_s2_addr / sizeof k_s2_addr[0] && k_s2_addr[lo][0] == off) return k_s2_addr[lo][1];
+    die("gr: Switch 1 offset main+%#llx has no Switch 2 address in gr_s2_addr.inc: a game 5 host function uses an unported address", (unsigned long long)off);
 }
 
 // Pool storage from the native renderer's own memory (gr.h). Only while the native renderer draws (the pools go to it: rsel_select.c), and not with DM_GR_OFF set:

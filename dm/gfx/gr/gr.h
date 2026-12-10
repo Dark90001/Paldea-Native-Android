@@ -7,7 +7,8 @@
 #include <stdint.h>
 #include <stddef.h>
 
-// main's base in this process (set by the loader before it applies the hooks), and the game build: 1 Shield 1.3.2, 2 Sword 1.3.2, 3 Legends: Arceus 1.1.1
+// main's base in this process (set by the loader before it applies the hooks), and the game build: 1 Shield 1.3.2, 2 Sword 1.3.2, 3 Legends: Arceus 1.1.1, 4 Scarlet / Violet 4.0.0,
+//   5 Scarlet's Switch 2 program (build e91d29b5..., DM_GR_S2=1)
 extern uint8_t *g_gr_main;
 extern int g_gr_game;
 void gr_set_main(uint8_t *base, int game);
@@ -25,7 +26,10 @@ int gr_pool_own_free(void *p);
 #define GR_NVN(got, type) ((type)(**(void *const *const *)(void *)(g_gr_main + (got))))
 // Legends: Arceus 1.1.1: an NVN function from Game Freak's own table (main+0x42f0000, filled at start by main+0x2a8e180): the entry holds the function
 //   (ADRP / LDR X8, [X8, #slot] / BLR X8: checked in main+0x2a9cd4c and +0x2aaa8b0). GR_GFN(0x42f0c18, void (*)(void *, ...))(cb, ...)
-#define GR_GFN(slot, type) ((type)(*(void *const *)(void *)(g_gr_main + (slot))))
+// Scarlet's Switch 2 program (game 5): the host functions keep the Switch 1 4.0.0 offsets; gr_s2_off turns one into the Switch 2 main's (gr_s2_addr.inc, the
+//   map's byte-verified / call-graph rows; an offset missing from it is fatal, never a guess: gr_hooks.c)
+uint64_t gr_s2_off(uint64_t off);
+#define GR_GFN(slot, type) ((type)(*(void *const *)(void *)(g_gr_main + (g_gr_game == 5 ? gr_s2_off(slot) : (uint64_t)(slot)))))
 // A function of the game's nn::gfx block (main+0x189c000.., 0x90 earlier in Sword), called as it is (its small translation helpers)
 // NVNCALL(slot, name, type): an NVN operation from the game renderer's own code. DM_GR=2: the host's implementation of nvn<name>, called directly (it records into the
 //   command buffer's gr list; the game makes no NVN call); else the game's own table entry at main+slot, as the game called it
@@ -35,7 +39,7 @@ void *gr_impl(const char *name); int gr_nvn_mode(void);   // (gr_nvn.c: the game
 // the same for Sword / Shield, whose code reaches NVN through a GOT entry to a pointer variable (GR_NVN): DM_GR=2 the host's implementation, else the game's pointer
 int gr_stage2(void);
 #define NVNCALL_GOT(got, name, type) (gr_stage2() ? GR_HLE(name, type) : GR_NVN(got, type))
-#define GR_FN(off, type) ((type)(void *)(g_gr_main + (off) - (g_gr_game == 2 ? 0x90 : 0)))
+#define GR_FN(off, type) ((type)(void *)(g_gr_main + (g_gr_game == 5 ? gr_s2_off(off) : (uint64_t)(off) - (g_gr_game == 2 ? 0x90 : 0))))
 
 // The game's current buffered-frame index (*(int *)*(main+0x2615500)): its per-frame objects are arrays indexed by it (command buffer objects 0x170 bytes apart)
 static inline int gr_frame_index(void) { return **(int *const *)(void *)(g_gr_main + 0x2615500); }

@@ -11,6 +11,7 @@ int nr_golden_tex_fill(const golden_texi *h, const uint8_t *data, size_t n);
 void gr_exec_nvn_begin(void); void gr_exec_nvn(const uint8_t *handle); void gr_exec_nvn_end(void);
 // (the game renderer's view of the game's main: no game here; only the nn::gfx command paths use it, and recordings hold NVN lists)
 uint8_t *g_gr_main; int g_gr_game;
+uint64_t gr_s2_off(uint64_t off) { return off; }   // (game 5 only, never set here: gr.h GR_FN / GR_GFN need the symbol)
 int gr_stage2(void); void *hle_nvn_impl(const char *name);
 int gr_stage2(void) { return 0; }                              // (the PC player has no game: gr_exec's NVNCALL_GOT goes the GR_NVN way, as before)
 void *hle_nvn_impl(const char *name) { (void)name; return NULL; }

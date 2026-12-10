@@ -2,7 +2,7 @@
 Generated from s2-work/re/s2_map.tsv (dm/gfx/gr/s2/s2_map.tsv): only rows whose Switch 2 function was verified (byte-verified: the disassembly compared instruction by
 instruction; call-graph: matched by strings / NVN slots / callers and checked by mnemonic similarity). The loader's gr_words_check guards each entry over the Switch 2
 words, so another build skips the whole table. The host functions are the Switch 1 ones: they read nn::gfx 13 layouts (CommandBufferImpl +0xb0 -> +0xd0 on Switch 2
-and the other changes in s2/notes.md), so they need g_gr_game == 5 paths before DM_GR is turned on for this build."""
+and the other changes in s2/notes.md), so they need g_gr_game == 5 paths before DM_GR is turned on for this build: PAL_S2_PORTED lists the ones that have them."""
 S2_BUILD = 'e91d29b57c7d7cb6407ff46bdf44957f'   # (main's build id)
 S2_IMAGE_LEN = 61176192   # (the decompressed main.bin: text 0..0x2ec6180, rodata 0x2ec7000.., data 0x36ea000..)
 PAL_S2 = [   # (host function, Switch 2 main offset, Switch 1 4.0.0 offset, basis)
@@ -97,6 +97,13 @@ PAL_S2 = [   # (host function, Switch 2 main offset, Switch 1 4.0.0 offset, basi
     ('pale_pass_begin',                  0x1632b0,  0xb515a4, 'call-graph'),
     ('pale_pass_clear',                  0x163184,  0xb53564, 'call-graph'),
 ]
+# The host functions ported to the Switch 2 layouts (g_gr_game == 5 paths: gr_api_pal.c PAL_CB +0xd0 and the conservative raster, gr.h gr_s2_off for the slots and
+#   conversions; s2/notes.md "Phase 2"). Only these go into gr_hooks.inc for game 5; the others above stay mapped but unhooked until their own layouts are compared.
+PAL_S2_PORTED = {
+    'pal_dispatch', 'pal_draw', 'pal_draw_instanced', 'pal_draw_indexed', 'pal_draw_indexed_instanced', 'pal_set_vertex_buffer', 'pal_set_constant_buffer',
+    'pal_set_storage_buffer', 'pal_set_texture', 'pal_set_shader', 'pal_set_vertex_state', 'pal_set_scissors', 'pal_set_viewports', 'pal_set_viewport_scissor',
+    'pal_set_rasterizer', 'pal_set_blend', 'pal_set_depth_stencil',
+}
 PAL_S2_LEAVES = {0x167b98, 0x168224, 0x181054, 0x181068, 0x3df0c4, 0x3df0d8, 0x15b9ba0, 0x15b9bc0, 0x15b9be0, 0x15ba5d0, 0x15ba628, 0x15badac, 0x15badcc, 0x15bb090, 0x2ade554, 0x2adeefc}   # (entries without PACIBSP: leaves, checked by hand in the map)
 # Not mapped (no verified Switch 2 function): left out of the table; see s2/s2_map.tsv and s2/notes.md
 #   palg_queue_create                S1  0xbcd35c  S2 -          none   no match yet

@@ -1,5 +1,5 @@
 // generated from s2-work/re/s2_map.tsv (dm/gfx/gr/s2/s2_map.tsv): Scarlet 4.0.0 (Switch 1) main offset -> the Switch 2 program's (build e91d29b57c7d7cb6),
-//   for GR_FN / GR_GFN / globals when g_gr_game == 5. Only high / medium rows; sorted by the Switch 1 offset (bsearch). Not included by anything yet
+//   for GR_FN / GR_GFN / globals when g_gr_game == 5. Only high / medium rows; sorted by the Switch 1 offset (bsearch: gr_hooks.c gr_s2_off)
 //   { s1, s2 },   kind, confidence, basis
     {  0x7a5a40,  0xc4bb18 },   // fn medium call-graph
     {  0x7d42f0,  0xc7df40 },   // fn medium call-graph

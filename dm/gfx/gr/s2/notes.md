@@ -33,7 +33,7 @@ S2 calls some procs through a GOT entry, as S1 did, and others by a direct ADRP 
 
 NVN2 has 171 procs that S1 lacked. These include DLSS (`nvnDlss*`, `nvnCommandBufferEvaluateDlss`), mesh tasks, ray tracing, device commands, push constants, HDR window metadata and `nvnDeviceGetUniformBufferHandle`. Five S1 debug-marker procs are gone.
 
-The GF engine also calls the plural binds: `BindTextures` has 24 uses, and `BindUniformBuffers` and `BindImages` have 4 each. Those paths have no S1 equivalent and need host functions of their own.
+Correction (phase 2): S2 does **not** use the plural binds. An early run of the slot extractor was off by one slot, and its use counts were mistaken for BindTextures / BindUniformBuffers / BindImages. With the fixed extractor, every plural bind has 0 call sites in S2. The singular binds are used as on S1, at more sites: B-table BindTexture has 24 sites (S1: 6), BindUniformBuffer 4 (3) and BindImage 4 (4). The S1 per-binding helpers were inlined into their callers, which is why they have no single S2 counterpart.
 
 Both tables are only proc-pointer storage. The NVN2 ABI of each proc is assumed to match NVN1 for the procs that keep their name, and this has not been checked.
 
@@ -93,7 +93,7 @@ Other nn::gfx 19 objects (Texture/Buffer/Sampler/MemoryPool/DescriptorPool InfoD
 
 - **gr_api_pal_gfx5.c (palk_: frame job 0xccfe14, main loop 0x2b79f60, its PK_CALL targets and ADRP pages).** This file is S1 code translated instruction by instruction. The S2 main loop is 0x179a0 (similarity 0.56) and the frame timing is inside it at 0x17f60..0x18100. The control flow changed: there are new atomics, and the vtable-compare fast paths are inlined. The file must be retranslated from S2, not address-patched. palk_ is therefore left out of the S2 table.
 - **palf_upload_* (21 sites at 0x261xxxx..0x263xxxx).** These are the GF constant-upload helpers. Several S1 "starts" lie inside larger functions in my S1 start table. No S2 counterpart was found by strings or NVN slots: they use no NVN and no strings. Fork B, which was assigned them, was cut off by the rate limit.
-- **GF engine renderer functions with no NVN or string anchor.** These are paleg_bake/state/blend_color, counter_begin/end/reset, frame_begin, call_material, bind_tex_list, material_pass, cb_create, pale_bind_ubos/ssbo/textures, and 0xb53224/0xb533c4. The S2 engine binds by the plural BindTextures/BindUniformBuffers, so the S1 per-binding functions were restructured, inlined or merged. Find them through the plural-bind call sites, for example around 0x14ac5c..0x14b728 and 0x1541f8..0x1545a8.
+- **GF engine renderer functions with no NVN or string anchor.** These are paleg_bake/state/blend_color, counter_begin/end/reset, frame_begin, call_material, bind_tex_list, material_pass, cb_create, pale_bind_ubos/ssbo/textures, and 0xb53224/0xb533c4. The S1 per-binding functions were inlined into their callers. The inlined bind loops are at 0x14ac5c..0x14b728 and 0x1541f8..0x1545a8, which are the BindTexture, BindUniformBuffer and GetTextureHandle call sites.
 - **Queue submit/present/create (0xcd1a74, 0xcd268c, 0xbcd35c), device caps 0x7f1400, scratch size 0xda1c84, timer reads, pali_copy_*/fill/flush/upload, register_*_opt.** No confident candidate was found.
 - **Globals.**
   - bss guards and mutexes 0x4765a30/38 and 0x47006f0, the 0x4759418.. block and 0x475a000/0x4763000/0x4765000: none.
@@ -110,3 +110,61 @@ Other nn::gfx 19 objects (Texture/Buffer/Sampler/MemoryPool/DescriptorPool InfoD
 4. Hook functions and patch sites were compared instruction by instruction (rows with basis byte-verified).
 
 Tools are in `s2-work/re/py`: img/x/scan/funcs/match/q/cand/site/vt/build_tsv/gen_s2/gen_inc/gen_addr.
+
+## Phase 2: the gr native path on the Switch 2 program (DM_GR_S2=1)
+
+### The hook set
+
+- **Tier 0, zero hooks** (`DM_GR=2 DM_RENDERER=native DM_GR_S2=1 DM_GR_S2_HOOKS=0`). The loader only calls `gr_set_main(base, 5)`. gr_rec.c `nvn_mode()` is on for every game >= 3, so every NVN command buffer the game records goes into a gr list:
+  - `BeginRecording`/`EndRecording`/`CallCommands` become gr lists and GRC_CALL;
+  - `QueueSubmitCommands` is executed by gr_exec on the native renderer;
+  - nvn_frame.c drives the frame (window acquire, present).
+
+  This covers frame begin/end, queue submit/present and command buffer recording with no game code changed. Everything inside a list is still the NVN record (GRC_NVN), the same as the NVN layer draws today.
+- **Tier 1, the default with `DM_GR_S2=1`.** These are the 17 nn::gfx `CommandBufferImpl` methods in gr_api_pal.c. They make the draw/bind path gr's own commands (GRC_DRAW, GRC_PROGRAM, GRC_VIEWPORTS_XYWH, ...):
+  - draws: pal_dispatch, pal_draw, pal_draw_instanced, pal_draw_indexed, pal_draw_indexed_instanced;
+  - binds: pal_set_vertex_buffer, pal_set_constant_buffer, pal_set_storage_buffer, pal_set_texture, pal_set_shader, pal_set_vertex_state;
+  - viewport and scissor: pal_set_scissors, pal_set_viewports, pal_set_viewport_scissor;
+  - render state: pal_set_rasterizer, pal_set_blend, pal_set_depth_stencil.
+
+  All 17 are byte-verified, and the S2 table holds 34 entries (DM_GR=1 and DM_GR=2).
+- **"S2 batch binds": there are none.** The plural binds have 0 call sites (see the correction above). The engine's inlined singular-bind loops, at 0x14ac5c..0x14b728 and 0x1541f8..0x1545a8, call BindTexture/BindUniformBuffer/BindImage through table B. In tier 0 and tier 1 those calls reach the host NVN and are recorded as NVN records. No new host function is needed for them, and the gr_nvn.c `GR_NONE(nvnCommandBufferBindTextures)` stays.
+
+### Layout comparison (every struct the ported functions touch)
+
+offs.py compared the multiset of `[xN, #imm]` memory operands of each S1/S2 function pair. Only the command buffer pointer and the NVN slot loads differ. Every info-struct field offset is the same. dis2.py was used where the code generation differs.
+
+| struct (who reads it) | S1 4.0.0 | S2 | evidence |
+|---|---|---|---|
+| CommandBufferImpl: NVNcommandBuffer* | +0xb0 | **+0xd0** | every one of the 17 (`ldr x0, [x0, #0xd0]`) |
+| CommandBufferImpl: device (pal_set_texture, `**(o+8)`) | +8 | +8 | 0x19a4: `ldr x8,[x0,#8]; ldr x0,[x8]` |
+| CommandBufferImpl +1 bit 1 (conservative raster gate) | read | **not read**; SetConservativeRasterEnable always called | 0x181310..0x181338 |
+| ScissorStateInfo (array, stride 0x20; x,y,w,h at +0..+0xf) | same | same | 0x15bafc8..: `ldur w,[x9,#-8]`, `ldur x,[x9,#-4]`, `ldr w,[x9,#4]`, +0x20 |
+| ViewportStateInfo (stride 0x30; xywh +0..+0xf, depth min/max +0x10/+0x14) | same | same | 0x15baec0.. (x9 = v+0xc): `ldur s0,[x9,#-0xc]` +0, `ldur x12,[x9,#-8]` +4..+0xb, `ldp s1,s2,[x9]` +0xc/+0x10, `ldr s0,[x9,#8]` +0x14; stride +0x30 |
+| ViewportScissorState (+0 array, +8 count, +0x10 vp0, +0x20/+0x28 doubles, +0x30 sc0) | same | same | offs.py: no difference besides slots/CB |
+| RasterizerState (+0 polygon, +4 multisample, +0x1c sample mask, +0x20/+0x24/+0x28 offset, +0x2d flags) | same | same | 0x181250.. |
+| BlendState (+0 targets*, +8 color, +0xc channel mask, +0x10 blend color, +0x25 count) | same | same | offs.py |
+| DepthStencilState (+8/+0xc masks, +0x10/+0x14 refs, +0x1a flags) | byte +0x1a bit 3 | u16 +0x1a bit 3 (same bit, little endian) | 0x1d28 `ldrh w8,[x20,#0x1a]; tbnz w8,#3` |
+| VertexState (+4/+8 counts, +0x10/+0x18 arrays) | same | same | offs.py |
+| GpuAddress {u64,u64} -> pal_addr | same | same | conversion 0x15bb298 |
+| Shader (+8 program, stage bits -> 0x15bb22c) | same | same | offs.py |
+
+NVN state objects (polygon/blend/... state) are written and read only by the host NVN on both programs, so their layout is the host's own and needs no comparison.
+
+**Slots.** S2 reaches table A through the GOT at 0x39c9xxx, or directly with ADRP/ADD. Each GOT entry the 17 functions load was read from main.bin. It points at the slot that gr_s2_addr.inc maps the S1 slot to, for all 27 slots: 0x39c9238->0x3a970d0 DRAW_ARRAYS, ... 0x39c92b0->0x3a97268 CONSERVATIVE, 0x39c9468->0x3a97058 BIND_TEX. The direct ADRP slots match as well: dispatch 0x3a97180, depth clamp 0x3a97260, tex handle 0x3a96338.
+
+**Conversions.** prim 0x15bb20c, itype 0x15bb278, addr 0x15bb298, stage 0x15bb21c, stage bits 0x15bb22c. Each is called from the S2 function itself (for example 0x19f0 `bl 0x15bb21c`).
+
+### What changed in the host code
+
+- gr.h: when `g_gr_game == 5`, `GR_FN`/`GR_GFN` translate the S1 offset through `gr_s2_off` (gr_hooks.c, a bsearch of gr_s2_addr.inc). A missing offset is fatal and never guessed. Games 1-4 compute exactly what they did before. The PC player has a stub in dm/pc/gr_shim.c.
+- gr_api_pal.c: `PAL_CB` reads +0xd0 on game 5. The conservative raster call is unconditional on game 5.
+- gr_table_s2.py `PAL_S2_PORTED` lists the 17. gr_table.py and gen_inc.py emit game 5 entries only for those. The other 73 PAL_S2 rows stay mapped but are not hooked.
+- loader.c: in the S2 early return, `DM_GR_S2=1` (build e91d29b5 only) applies `gr_hooks_game(m, p0, p1, 5)`, still with no Switch 1 builtin patches. Every entry is still checked by gr_words_check, all or nothing. The default (unset) path is unchanged. `DM_GR_S2_HOOKS=0` gives tier 0.
+- The BufferMap GOT redirect (S1 0x46d8da8) is not applied on game 5 (S2 GOT 0x39be8e8, variable 0x3b097b8).
+
+### Held back (mapped, not ported)
+
+- **palg_\* / paleg_\* / palh_\* / palf_\* / pali_\* / palj_\* / palx_\* / pale_\*.** Their structs (GF draw record, ctx, resolver `(r, 0)` with the owner at +0x130, the 9-stage tables, the queue/window/device objects) have not been compared field by field for every host read. pale_draw is the next candidate: it needs pale_res -> `GR_FN(0x1596c0)(r, 0)`, owner +0x130, and helpers 0x2ade354/0x2ade3c4/0x2ade480.
+- **palk_\*** (S1 code translated to C) need retranslating from S2.
+- **Builtins:** dynres and fps patches (0x18060 orig word 0x110006a1, 0x3f82c/0x3f834, step 0x308bb90; the dynres sites are missing), pal_lua60 and pal_quality.

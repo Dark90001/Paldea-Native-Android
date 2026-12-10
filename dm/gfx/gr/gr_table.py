@@ -683,7 +683,7 @@ PAL = [
 ]
 
 sys.path.insert(0, HERE)
-from gr_table_s2 import PAL_S2, PAL_S2_LEAVES, S2_BUILD, S2_IMAGE_LEN   # (Scarlet's Switch 2 program: game 5)
+from gr_table_s2 import PAL_S2, PAL_S2_PORTED, PAL_S2_LEAVES, S2_BUILD, S2_IMAGE_LEN   # (Scarlet's Switch 2 program: game 5)
 
 def check(b, off):
     h = 2166136261
@@ -721,7 +721,7 @@ def main():
         s2 = open(sys.argv[5], 'rb').read()
         if len(s2) != S2_IMAGE_LEN: print('the Switch 2 Scarlet main.bin is not build %s (%d bytes)' % (S2_BUILD, len(s2))); bad += 1
         else:
-            for fn, off, mode in [h[:2] + (1,) for h in PAL_S2] + [h[:2] + (2,) for h in PAL_S2]:
+            for fn, off, mode in [h[:2] + (m,) for m in (1, 2) for h in PAL_S2 if h[0] in PAL_S2_PORTED]:   # (only the ported host functions)
                 w0 = int.from_bytes(s2[off:off + 4], 'little'); wp = int.from_bytes(s2[off - 4:off], 'little')
                 start = w0 == 0xd503237f or (w0 & 0xffc00000) == 0xa9800000 or (w0 & 0xff8003ff) == 0xd10003ff or off in PAL_S2_LEAVES   # (PACIBSP: Switch 2 non-leaf entries)
                 after = wp in (0xd65f03c0, 0xd65f0bff, 0xd65f0fff, 0) or (wp & 0xfffffc00) in (0xd71f0800, 0xd71f0c00) or (wp & 0x7c000000) == 0x14000000 or (wp & 0xfffffc1f) == 0xd61f0000   # (RET / RETAA / RETAB / UDF / B / BR / BRAA / BRAB)

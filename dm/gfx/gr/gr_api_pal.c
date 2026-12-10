@@ -11,7 +11,11 @@
 
 void *gr_nvn_put(void *cb, uint16_t op, uint32_t payload); int gr_nvn_recording(void *cb);
 
-#define PAL_CB(o) (*(void **)((uint8_t *)(o) + 0xb0))
+// Scarlet's Switch 2 program (g_gr_game == 5, nn::gfx 19.3.9): the NVNcommandBuffer pointer is at +0xd0. The 17 CommandBufferImpl methods below are ported to it: their
+//   info structs (ScissorStateInfo 0x20, ViewportStateInfo 0x30, ViewportScissorState, Rasterizer / Blend / DepthStencil / VertexState, the GpuAddress pair) read the
+//   same fields at the same offsets (s2/notes.md, phase 2), the NVN slots and conversions come through gr_s2_off, and the Switch 2 SetRasterizerState sets the
+//   conservative raster with no check of the command buffer's +1 bit 1
+#define PAL_CB(o) (*(void **)((uint8_t *)(o) + (g_gr_game == 5 ? 0xd0 : 0xb0)))
 // the NVN function pointers (the variables the GOT points at)
 enum {
     PV_DISPATCH = 0x4700308, PV_DRAW_ARRAYS = 0x47002a0, PV_DRAW_ARRAYS_INST = 0x47002b8, PV_DRAW_ELEM_BV = 0x47002b0, PV_DRAW_ELEM_INST = 0x47002c0,
@@ -160,7 +164,7 @@ void pal_set_rasterizer(uint8_t *o, const uint8_t *rs) {
     if (rs[0x2d] & 1) NVNCALL(PV_SAMPLE_MASK, nvnCommandBufferSetSampleMask, void (*)(void *, uint32_t))(cb, *(const uint32_t *)(rs + 0x1c));
     NVNCALL(PV_DEPTH_CLAMP, nvnCommandBufferSetDepthClamp, void (*)(void *, uint32_t))(cb, !(rs[0x2d] & 2));
     NVNCALL(PV_RAST_DISCARD, nvnCommandBufferSetRasterizerDiscard, void (*)(void *, uint32_t))(cb, !(rs[0x2d] & 4));
-    if (o[1] & 2) NVNCALL(PV_CONSERVATIVE, nvnCommandBufferSetConservativeRasterEnable, void (*)(void *, uint32_t))(cb, (rs[0x2d] >> 3) & 1);
+    if (g_gr_game == 5 || (o[1] & 2)) NVNCALL(PV_CONSERVATIVE, nvnCommandBufferSetConservativeRasterEnable, void (*)(void *, uint32_t))(cb, (rs[0x2d] >> 3) & 1);
 }
 // main+0xb5b260 SetBlendState: BindBlendState for each of the +0x25 states at *(+0) (8 bytes each), BindChannelMaskState(+0xc), BindColorState(+8), SetBlendColor(+0x10)
 void pal_set_blend(uint8_t *o, const uint8_t *bs) {
