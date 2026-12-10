@@ -125,7 +125,11 @@ static void mem_init(void) {
     // now ×1 too): DM_S2_CUT=1 opts into the profile's layout until a phone run passes
     uint64_t alias_sz = DM_GAME_MEM_ALIAS;
     { uint64_t dm_program_id(void); const char *c = getenv("DM_S2_CUT");
-      if (dm_program_id() >> 56 == 0x04 && !(c && *c == '1')) { g_reserve_sz = 0xA28000000ull; alias_sz = 0xA00000000ull; g_app_pool = 0x240000000ull; } }
+      // The build's profile is the family's Switch 1 one (Violet), so dm/games/0400A3D008C5C000/game.tsv's memory lines never reach DM_GAME_MEM_*: the cut layout
+      // (7.875 GB block, 7.25 GB alias for the 6 GB allocator range, 4.75 GB pool) is set here. With Violet's 4.875 GB alias nninitStartup aborted (sdk+0x13c5d8, s2c12).
+      if (dm_program_id() >> 56 == 0x04) {
+          if (!(c && *c == '1')) { g_reserve_sz = 0xA28000000ull; alias_sz = 0xA00000000ull; g_app_pool = 0x240000000ull; }
+          else { g_reserve_sz = 0x1F8000000ull; alias_sz = 0x1D0000000ull; g_app_pool = 0x130000000ull; } } }
     { const char *e = getenv("DM_APP_POOL"); if (e && *e) g_app_pool = strtoull(e, NULL, 0); }
     g_as = mmap(NULL, RESERVE, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
     if (g_as == MAP_FAILED) die("reserve guest AS");
