@@ -48,3 +48,9 @@ shared_font	ttf
 android_heavy	on
 android_op_mode	handheld
 touch_zlzr	on
+
+# ---- Setup (from the setup work, branch s2-setup) ----
+# setup_until unpack: the phone's setup (setup_game.py unpack_nup) unpacks and checks the player's .nup, then stops with setup_note instead of running the
+# code rewrite and shader steps, which cannot take this program yet. Remove both lines once patch_nso.py and the Switch 2 shader translator handle it
+setup_until	unpack
+setup_note	the Switch 2 version's code and shaders are not supported by the setup yet

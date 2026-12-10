@@ -572,3 +572,7 @@ Restore the previous save?	Restaurer la sauvegarde précédente ?
 The backup becomes the save again, and the save you have now becomes the backup, so you can switch back.	La copie de secours redevient la sauvegarde, et la sauvegarde actuelle devient la copie : vous pouvez revenir en arrière.
 Restore	Restaurer
 The previous save is back.	La sauvegarde précédente est revenue.
+%s is not a Switch game file (.nsp, .xci or .nup).	%s n'est pas un fichier de jeu Switch (.nsp, .xci ou .nup).
+A Switch 2 dump (.nup) is one file that holds the whole game: choose it alone. It needs no keys.	Un dump Switch 2 (.nup) est un seul fichier qui contient tout le jeu : choisissez-le seul. Il ne demande pas de clés.
+not needed for a .nup file	inutiles pour un fichier .nup
+A .nup file holds the whole game: choose it alone. Tap Clear, then choose only the .nup file.	Un fichier .nup contient tout le jeu : choisissez-le seul. Touchez Effacer, puis choisissez uniquement le fichier .nup.
