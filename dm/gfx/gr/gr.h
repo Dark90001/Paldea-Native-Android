@@ -40,6 +40,8 @@ void *gr_impl(const char *name); int gr_nvn_mode(void);   // (gr_nvn.c: the game
 int gr_stage2(void);
 #define NVNCALL_GOT(got, name, type) (gr_stage2() ? GR_HLE(name, type) : GR_NVN(got, type))
 #define GR_FN(off, type) ((type)(void *)(g_gr_main + (g_gr_game == 5 ? gr_s2_off(off) : (uint64_t)(off) - (g_gr_game == 2 ? 0x90 : 0))))
+// main data / rodata at a Switch 1 offset (no Sword shift): translated through gr_s2_off on game 5 like GR_FN; a raw g_gr_main + offset in a game 5 hook is a bug
+#define GR_RO(off) ((const uint8_t *)(g_gr_main + (g_gr_game == 5 ? gr_s2_off(off) : (uint64_t)(off))))
 
 // The game's current buffered-frame index (*(int *)*(main+0x2615500)): its per-frame objects are arrays indexed by it (command buffer objects 0x170 bytes apart)
 static inline int gr_frame_index(void) { return **(int *const *)(void *)(g_gr_main + 0x2615500); }

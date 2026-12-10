@@ -241,7 +241,7 @@ table-slot-A	0x47001e8	0x3a97000	high	byte-verified	NVN proc-name string -> slot
 table-slot-A	0x4700210	0x3a97028	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:22	nvnCommandBufferBindStorageBuffer; table A; S1 uses 1, S2 uses 1
 fn	0x7f1388	0x15bb20c	high	byte-verified	same LUT code; table S1 0x3c2e7dc -> S2 0x3080f54 (15 entries identical)	gr_api_pal.c:24	unchanged
 fn	0x7f13dc	0x15bb278	high	byte-verified	same LUT code; table 0x3c2e830 -> 0x3080fb4 (0,1,2 identical)	gr_api_pal.c:25	unchanged
-fn	0x7f13fc	0x15bb298	high	call-graph	both a bare RET (GpuAddress passthrough)	gr_api_pal.c:26	unchanged
+fn	0x7f13fc	0x15bb298	high	byte-verified	disasm identical (a lone RET: GpuAddress -> address is x0)	gr_api_pal.c:26	unchanged
 fn	0x7f1398	0x15bb21c	high	byte-verified	same LUT code; table 0x3c2e818 -> 0x3080f90	gr_api_pal.c:27 gr_api_pal_gfx3.c:117	S2 table has 9 entries (0,3,4,2,1,5,8,6,7): shader stages 6..8 added (task/mesh?); 0..5 unchanged
 fn	0x7f13a8	0x15bb22c	high	byte-verified	same bit-shuffle + extra bits	gr_api_pal.c:90	S2 also maps stage bit 6->bit 8, bits 7/8->0x40/0x80 (new stages); old bits unchanged
 table-slot-B	0x475d6b0	0x3b0a058	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:192	nvnCommandBufferDrawArrays; table B; S1 uses 1, S2 uses 3
@@ -464,7 +464,7 @@ fn	0x264c974		none	-	no match yet	gr_api_pal_eng2.c:397 gr_api_pal_gfx4.c:482
 table-slot-B	0x475cdc8	0x3b09738	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:400	nvnSamplerPoolFinalize; table B; S1 uses 1, S2 uses 1
 table-slot-B	0x475cd88	0x3b096f8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:401	nvnTexturePoolFinalize; table B; S1 uses 1, S2 uses 1
 table-slot-B	0x475d220	0x3b09b90	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:405	nvnSamplerFinalize; table B; S1 uses 1, S2 uses 1
-fn	0x12ea610	0x2addf3c	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.58	gr_api_pal_eng2.c:407 gr_api_pal_gfx3.c:281 gr_api_pal_gfx4.c:350	
+fn	0x12ea610	0x2addf3c	high	byte-verified	direct callee at the same place in palf_sampler_finalize (S2 0x2addf28)	gr_api_pal_eng2.c:407 gr_api_pal_gfx3.c:281 gr_api_pal_gfx4.c:350	
 table-slot-B	0x475d9b8	0x3b0a3e0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:413 gr_api_pal_gfx2.c:49	nvnSyncFinalize; table B; S1 uses 1, S2 uses 1
 table-slot-B	0x475da20	0x3b0a448	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:421 gr_api_pal_gfx2.c:49	nvnEventFinalize; table B; S1 uses 1, S2 uses 1
 fn	0x15879bc		none	-	no match yet	gr_api_pal_eng2.c:422 gr_api_pal_gfx2.c:593 gr_api_pal_gfx3.c:428	
@@ -559,7 +559,7 @@ fn	0x7f0bec	0x15ba888	high	byte-verified	CopyImage: TextureGetTarget x2, ViewSet
 rodata	0x3bbf000	0x2fe3000	medium	byte-verified	alpha-test compare table: ADRP+ADD in S2 0xc4be00 at the same use as S1 0x7a5d40	gr_api_pal_gfx.c:143	verify contents
 fn	0xb5b260	0x1d80	high	byte-verified	disasm identical; A:BindBlendState loop/ChannelMask/ColorState/BlendColor	gr_api_pal_gfx.c:145 gr_api_pal_gfx.c:150 gr_api_pal_gfx.c:157	cb +0xd0; blend state layout unchanged (+0 array, +0x25 count, +8 color, +0xc chmask, +0x10 blend color)
 fn	0x7f1150	0x1e38	high	byte-verified	disasm identical; A:BindUniformBuffer (slot GOT 0x39c9450)	gr_api_pal_gfx.c:166 gr_api_pal_gfx.c:172	cb +0xd0; hot copy placed at start of text
-fn	0x7a5a40	0xc4bb18	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.44	gr_api_pal_gfx.c:174	
+fn	0x7a5a40	0xc4bb18	medium	byte-verified	direct callee at the same place in palg_blend_alpha_cb (S2 0xc4ba0c, args s, o, d)	gr_api_pal_gfx.c:174	
 fn	0x343db20	0x2ec4340	medium	byte-verified	PLT: S2 still imports _ZN2nn6detail21UnexpectedDefaultImplEPKcS2_i at 0x2ec4340, but nn::gfx now calls _ZN2nn6detail21UnexpectedDefaultImplEv (0x2ec28e0)	gr_api_pal_gfx.c:222 gr_api_pal_gfx2.c:54	either aborts; argument strings optional
 rodata	0x3b886bc		none	-	S1 UnexpectedDefaultImpl(file,func,line) string; S2 nn::gfx calls nn::detail::UnexpectedDefaultImpl() with NO arguments (PLT 0x2ec28e0); the string is not referenced	gr_api_pal_gfx.c:222 gr_api_pal_gfx2.c:54	gr calls with args: in S2 use the no-arg import
 table-slot-A	0x46ff920	0x3a96718	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:21	nvnMemoryPoolSetDebugLabel; table A; S1 uses 1, S2 uses 1
@@ -753,8 +753,10 @@ fn	0xb4cf3c	0x5ce30	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.51	gr_
 fn	0x158773c	0x8f30c8	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.14	gr_api_pal_gfx3.c:418	
 fn	0x1587930		none	-	no match yet	gr_api_pal_gfx3.c:423	
 fn	0x1587960	0x8f2f34	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.43	gr_api_pal_gfx3.c:432	
-fn	0x15beaf0	0x929a30	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.8	gr_api_pal_gfx3.c:442	
-rodata	0x3c68640		none	-	not yet	gr_api_pal_gfx3.c:444	
+fn	0x15beaf0		none	-	disasm compared: no S2 function; S2 0x9298a8 inlines it (EXTR form, same table at S2 0x2fe2ec0); 0x929a30 is main+0xb75660	gr_api_pal_gfx3.c:442	
+rodata	0x3c68640	0x30c79c8	high	byte-verified	11 words compared (texture target -> dimension)	gr_api_pal_gfx3.c:444	
+fn	0xb75660	0x929a30	high	byte-verified	disasm identical (bytes per format, 0x9c entries; table S1 0x3c6866c = S2 0x30c79f4, compared)	gr_api_pal_gfx3.c gr_api_pal_gfx4.c	
+rodata	0x3bbf500	0x2fe2ec0	high	byte-verified	8 words compared (samples -> index)	gr_api_pal_gfx3.c	
 fn	0xb75660		none	-	no match yet	gr_api_pal_gfx3.c:449 gr_api_pal_gfx3.c:524 gr_api_pal_gfx4.c:232	
 table-slot-B	0x475ce98	0x3b09808	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:460	nvnTextureBuilderSetFlags; table B; S1 uses 1, S2 uses 1
 table-slot-B	0x475ced8	0x3b09848	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:460	nvnTextureBuilderSetLevels; table B; S1 uses 1, S2 uses 1

@@ -114,6 +114,8 @@ PAL_S2_PORTED = {
     # tier 5: nn::gfx's BufferImpl (init, fini, map, flush, invalidate, address) and the debug labels
     'palh_pool_label', 'palh_buffer_label', 'palh_sampler_label', 'palh_buffer_init', 'palh_buffer_fini', 'palh_buffer_map', 'palh_buffer_flush',
     'palh_buffer_invalidate', 'palh_buffer_address',
+    # tier 6: texture description / builder, device limits, sampler holder finalize
+    'pali_tex_builder', 'pali_texture_describe', 'palf_device_limits', 'palf_sampler_finalize',
 }
 PAL_S2_LEAVES = {0x167b98, 0x168224, 0x181054, 0x181068, 0x3df0c4, 0x3df0d8, 0x15b9ba0, 0x15b9bc0, 0x15b9be0, 0x15ba5d0, 0x15ba628, 0x15badac, 0x15badcc, 0x15bb090, 0x2ade554, 0x2adeefc}   # (entries without PACIBSP: leaves, checked by hand in the map)
 # Not mapped (no verified Switch 2 function): left out of the table; see s2/s2_map.tsv and s2/notes.md
