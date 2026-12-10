@@ -119,12 +119,10 @@ int dm_guest_as_contains(uintptr_t a) { uintptr_t b = (uintptr_t)g_as; return g_
 static void *alias_windows_thread(void *arg);
 static void mem_init(void) {
     if (g_as) return;
-    // A Switch 2 program (0x04 high byte) shares the family's Switch 1 profile, so the block is sized here: Pokémon Scarlet's Switch 2 nninitStartup hands StandardAllocator
-    // 32 GB of virtual address memory (StandardAllocator::Initialize(nullptr, 0x800000000), main+0x8dff60), one address region in the alias region; with Violet's 4.875 GB
-    // alias region it failed and nninitStartup aborted (sdk+0x13c5d8). Upstream's Switch 2 games with the same reservation use alias 0xA00000000 in a 0xA28000000 block
-    // (0400101024F7A000). Only the pages the game commits cost memory (MapPhysicalMemory, held to the pool by mem_map_limit)
+    // A Switch 2 program takes its profile's block, alias region and pool as any other. Pokémon Scarlet's Switch 2 nninitStartup asked for 32 GB of address space and
+    // sized GlobalHeap at 8.64 GB, so it once got a 40 GB alias region and a 9 GB pool here; the game then grew to 5.6 GB PSS on the S25+ and thrashed swap. patch_nso.py
+    // now cuts both (main e91d29b5: 3.5 GB of address space, GlobalHeap from the pool) and the sdk's node area (dac74593), so the profile's 3.2 GB app_pool sizes the heap
     uint64_t alias_sz = DM_GAME_MEM_ALIAS;
-    { uint64_t dm_program_id(void); if (dm_program_id() >> 56 == 0x04) { g_reserve_sz = 0xA28000000ull; alias_sz = 0xA00000000ull; g_app_pool = 0x240000000ull; } }
     { const char *e = getenv("DM_APP_POOL"); if (e && *e) g_app_pool = strtoull(e, NULL, 0); }
     g_as = mmap(NULL, RESERVE, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
     if (g_as == MAP_FAILED) die("reserve guest AS");
@@ -147,8 +145,8 @@ static void mem_init(void) {
 // and hands the whole block to its own StandardAllocator (main+0x32137a0) -- so heap size = pool − image footprint, it has only as much as the host reports.
 // Previously 3 GB was reported here and SetHeapSize never failed: the heap was about 150 MB smaller than on the real device, at the run entry peak the main heap had only about 18 MB left, and under high local load a timing shift made a 128 KB request return null,
 // which the guest writes to without a null check (CRASH main+0x1b36138, re-verified after merge with inv_tap).
-// game profile app_pool (Mario 0xCD500000); a Switch 2 program gets the Switch 2's 9 GB pool (mem_init): Pokémon Scarlet's Switch 2 nninitStartup commits pool − used
-// at once and asks for more within seconds (Violet's 3.21 GB was full before the title). The pool is bookkeeping: Android backs only the pages the game touches.
+// game profile app_pool (Mario 0xCD500000), a Switch 2 program's too (Pokémon Scarlet's Switch 2 program once had 9 GB here: its GlobalHeap budget was 8.64 GB, which
+// filled Violet's 3.21 GB before the title; patch_nso.py now sizes that budget from this pool). The pool is bookkeeping: Android backs only the pages the game touches.
 // DM_APP_POOL=bytes (hex or decimal) overrides it
 #define APP_POOL g_app_pool
 static size_t image_bytes(void) { size_t n = 0; for (int i = 0; i < g_nmod; i++) n += g_mod[i].size; return (n + 0x1fffff) & ~(size_t)0x1fffff; }

@@ -148,6 +148,29 @@ CUTS = {
   '421c5411b487eb4d049dd065fec95477': [
     (0x167d54c, '6200c0d2', '2200c0d2', 'StandardAllocator::Initialize(nullptr, size): address space mov x2,#0x300000000 → mov x2,#0x100000000 (12 GB → 4 GB)'),
   ],
+  # Pokémon Scarlet Switch 2 program 4.0.0 (0400A3D008C5C000 v786432) sdk dac74593 (SDK 19.3.9 built for the Switch 2): the same node area cut, at the same offsets as
+  # Z-A's Switch 2 sdk 5bf3e507 (constructor sdk+0x14a9c0: limit = alias start + 0x3fe00000 stored at +0x28, the area registered as occupied at +0x14aa64)
+  'dac74593b6e47b63a30113fdb936cea9': [
+    (0x14a9d8, '08fca752', '087ca052', 'AddressRegionManager constructor: node area limit mov w8,#0x3fe00000 → mov w8,#0x3e00000'),
+    (0x14aa64, '09fca752', '097ca052', 'AddressRegionManager constructor: length of the node area registered as an occupied region mov w9,#0x3fe00000 → mov w9,#0x3e00000'),
+  ],
+  # Pokémon Scarlet Switch 2 program 4.0.0 main e91d29b5: nninitStartup (main+0x2c3c070) is the Switch 1 program's (main+0x2b7da90) sized for the Switch 2.
+  # - Its allocator setup (main+0x8dfee0 → main+0x8dff28) puts the outer StandardAllocator over 32 GB of address space (Switch 1: 12 GB, main+0x167d54c), probes pool − used
+  #   (allocated and freed), and opens an inner allocator over 0.2 of it (the PC port's 1.83 GB one at a 9 GB pool). 3.5 GB of address space, as Arceus: 3.5 GB + up to 1 GB
+  #   of 1 GB alignment + the 62 MB node area + the sdk's 80 MB region fit Violet's 4.875 GB alias region anywhere, and hold the probe (about 3.15 GB of the 3.2 GB pool).
+  # - GlobalHeap and DebugHeap (main+0x517ffc: a budget over that allocator, nothing taken up front) were sized: GlobalHeap = MemoryInfo.programSize + 0x229200000 (8.64 GB;
+  #   Switch 1: + 0xb6800000, 2.85 GB), DebugHeap = the two allocators' allocatable sum − 0x231400000 (Switch 1: − 0xbea00000), so on either console DebugHeap gets about
+  #   170 MB and 130 MB sits between them. With the 8.64 GB budget the game grew to 5.6 GB PSS on the S25+ (swap full, 19-20 fps). Now GlobalHeap = sum − 0x10200000 and
+  #   DebugHeap = 0x8000000 (128 MB; 130 MB kept between them): the profile's app_pool alone sizes GlobalHeap, about 2.9 GB at the 3.2 GB pool, as the Switch 1 program
+  #   (sum is computed before GlobalHeap's call now: the ldr of the inner allocatable moves up, x20 holds the reserve, programSize is no longer read)
+  'e91d29b57c7d7cb6407ff46bdf44957f': [
+    (0x8dff08, '0101c0d2', '0100bcd2', 'StandardAllocator::Initialize(nullptr, size): address space mov x1,#0x800000000 → mov x1,#0xe0000000 (32 GB → 3.5 GB)'),
+    (0x2c3c0e4, '0824a5d2', 'ea2340f9', 'nninitStartup GlobalHeap size: mov x8,#0x29200000 → ldr x10,[sp,#0x40] (the outer allocator\'s allocatable, loaded early)'),
+    (0x2c3c0f0, 'ea2340f9', '28010a8b', 'nninitStartup GlobalHeap size: ldr x10,[sp,#0x40] → add x8,x9,x10 (the allocatable sum)'),
+    (0x2c3c0f4, '4800c0f2', '1404a2d2', 'nninitStartup GlobalHeap size: movk x8,#2,lsl #32 → mov x20,#0x10200000 (DebugHeap 128 MB + the 130 MB gap)'),
+    (0x2c3c0f8, '8102088b', '010114cb', 'nninitStartup GlobalHeap size: add x1,x20,x8 (programSize + 8.64 GB) → sub x1,x8,x20 (allocatable − 258 MB)'),
+    (0x2c3c118, '1401098b', '1400a1d2', 'nninitStartup DebugHeap size: add x20,x8,x9 (allocatable − 8.77 GB) → mov x20,#0x8000000 (128 MB)'),
+  ],
   # Pokémon Legends: Arceus 1.1.1 (v262144) sdk (SDK 11): the same node area cut. The constructor is at sdk+0x34e038 (AddressRegionManager::AddressRegionManager, limit = alias start + 0x3fe00000
   # at +0x10, the area registered as occupied at +0x34e0e4)
   'b39add63421be525d352e576dab438d3': [
