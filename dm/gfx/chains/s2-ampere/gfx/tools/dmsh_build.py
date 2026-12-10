@@ -291,11 +291,33 @@ SUBGROUP = int(os.environ.get('XLATE_SUBGROUP', '128'))
 NVN2_C0_SSBO_CS = 0x10
 PUSH_BANK = 24   # NVN2 push constants (nvnCommandBufferPush*Constants): read as c[24] + 0x100 b for push block b (upstream dmsh_abi.h DMSH_PUSH_BANK / DMSH_PUSH_SIZE)
 SKIP = {}   # key → why it is not translated (task / mesh stages: the Vulkan replay has no mesh shading)
+def nvn2_tf_buffers(ctl):
+    """The per-buffer form of the NVN2 transform feedback table (control +0xc4 start, +0xc8 end), measured on Pokémon Scarlet Switch 2's 64 skinning vertex shaders (control
+    version 0xc9): u32 1, then for n buffers a u16 stride each, a u8 0 each (stream) and a u8 entry count each, then the entries, 3 bytes each: the output as 0x20 + n (generic
+    output n, as the Switch 1 control section's tf_layout), the first component, the component count; zero padding to 8 bytes. The table has no buffer count, so every n of
+    1..4 is tried and exactly one must read as that form (n = 3 there: generic outputs 0, 1, 2, xyz each, stride 12, one buffer each: position, normal, tangent). Only one entry
+    per buffer from x on, stride 4 x count, as tf_layout takes: → [[output, components, stride] per buffer, [] for an unused one], or None"""
+    if len(ctl) < 0xcc: return None
+    st, en = struct.unpack_from('<II', ctl, 0xc4); t = ctl[st:en]
+    if not st or len(t) < 8 or struct.unpack_from('<I', t, 0)[0] != 1: return None
+    fits = []
+    for n in range(1, 5):
+        o = 4 + 4 * n
+        if o > len(t): break
+        strides = struct.unpack_from(f'<{n}H', t, 4); streams = t[4 + 2 * n:4 + 3 * n]; counts = t[4 + 3 * n:o]
+        if any(streams) or any(c != 1 for c in counts) or o + 3 * n > len(t) or any(t[o + 3 * n:]): continue
+        ent = [t[o + 3 * i:o + 3 * i + 3] for i in range(n)]
+        if any(not 0x20 <= e[0] < 0x40 or e[1] != 0 or not 1 <= e[2] <= 4 or strides[i] != 4 * e[2] for i, e in enumerate(ent)): continue
+        fits.append([[e[0] - 0x20, e[2], strides[i]] for i, e in enumerate(ent)] + [[]] * (4 - n))
+    return fits[0] if len(fits) == 1 else None
+
 def nvn2_tf(key, ctl):
     """An NVN2 vertex shader's transform feedback (dmsh_ampere.transform_feedback, scalar outputs) in this build's form [[output, components, stride], [], [], []]: only one output
     captured from x on in one buffer has that form; any other gets a red line and no capture entry point, as tf_layout does"""
     try: t = dmsh_ampere.transform_feedback(ctl)
-    except ValueError as e: print(f'[RED] {key}: {e}: no capture entry point', flush=True); return None
+    except ValueError as e:
+        if (per_buffer := nvn2_tf_buffers(ctl)): return per_buffer
+        print(f'[RED] {key}: {e}: no capture entry point', flush=True); return None
     if not t: return None
     outs = t[0]['outputs']; loc = outs[0][0]
     if any(o[0] != loc or o[1] != i for i, o in enumerate(outs)) or len(outs) > 4:
