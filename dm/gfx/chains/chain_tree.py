@@ -16,6 +16,7 @@
 #        chain_tree.py <title ID> --version        print the game's chain version V, computed by its own generation's dmsh_chain.py
 #        chain_tree.py <title ID> --header         rewrite the game's dmsh_chain.h from its own generation (instead of dmsh_chain.py --header)
 #        chain_tree.py --verify                    every profile: V from its generation against its dmsh_chain.h; exit 1 on a mismatch
+#        chain_tree.py --tree <generation> <out dir>   materialize a generation by name (a profile that names it may not exist yet: the translator's PC / phone builds)
 import os, shutil, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__)); DM = os.path.normpath(os.path.join(HERE, '../..'))
@@ -27,6 +28,10 @@ GENS = {
                'XLATE_DEBUG 1 by default (dmsh_chain.py / dmsh_build.py), Program.cs without the DebugMode retry; Arceus Native and Paldea Native ship it',
     'pre-fmz-drawp': 'pre-fmz with one change in Program.cs: QueryHasConstantBufferDrawParameters answers true, so vertex shaders read gl_BaseInstance / gl_BaseVertex / gl_DrawID '
                      '(indirect draws of GPU-culled objects: buildings, rocks, walls, trees); Paldea Native ships it from 1.01 on',
+    's2-ampere': 'Switch 2 (NVN2 / Ampere) shaders: upstream nxnative\'s translator at d1d5a85c3 (seedds/nxnative, MIT: its Ampere frontend, Decoders/DecoderAmpere.cs and '
+                 'Instructions/InstEmitAmpere*.cs, and every shared translator file it changed since our fork at d34e0446) over pre-fmz-drawp, with a Program.cs for the '
+                 'Vulkan replay (no Metal* flags), NVN2-aware shader_split.py / dmsh_build.py and dmsh_ampere.py; only the Switch 2 programs\' profiles take it '
+                 '(Pokémon Scarlet / Violet Switch 2: 0400A3D008C5C000)',
 }
 
 
@@ -102,6 +107,9 @@ if __name__ == '__main__':
             got = run_chain(g); gen = gen_of(g) or 'live'
             print(f'{g.id} {g.get("name")}: chain {got} ({gen}), dmsh_chain.h {want}{"" if got == want else "  [RED] MISMATCH"}'); bad += got != want
         sys.exit(1 if bad else 0)
+    if len(a) == 3 and a[0] == '--tree':
+        if a[1] not in GENS: sys.exit(f'[RED] {a[1]!r} is not a generation in dm/gfx/chains ({", ".join(GENS)})')
+        print(materialize(a[1], a[2])); sys.exit(0)
     if len(a) == 2 and a[1] == '--gen': print(gen_of(_game.load(a[0])))
     elif len(a) == 2 and a[1] == '--version': print(run_chain(_game.load(a[0])))
     elif len(a) == 2 and a[1] == '--header': print(run_chain(_game.load(a[0]), '--header'))

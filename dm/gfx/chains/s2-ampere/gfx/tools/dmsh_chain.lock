@@ -1,0 +1,10 @@
+# Translation chain tool fingerprints (written by dmsh_chain.py --update-lock; regenerate after changing tools and commit it)
+# s2-ampere: the dll and source lines measured on the WSL build (dotnet build of the materialized tree); spirv-cross / metal lines are the generation it was laid over (the phone build is SPIR-V only and does not check them)
+dmsh_xlate.dll	4419702f691cfc5c
+Ryujinx.Graphics.Shader.dll	7d443164b31b6f62
+Ryujinx.Common.dll	5222da62ffb43db1
+Spv.Generator.dll	3ec6de2e5a253bac
+xlate_source	77ce0bd1eb39ba08
+spirv-cross	242d2c694be3ec91
+metal_macosx	Apple metal version 32023.883 (metalfe-32023.883)
+metal_iphoneos	Apple metal version 32023.883 (metalfe-32023.883)

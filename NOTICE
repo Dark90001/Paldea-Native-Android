@@ -14,4 +14,10 @@ Eden's implementation). The code that came from d2r-mobile / nxnative, and Galar
 released under the MIT License; that notice (LICENSE-MIT) stays with them and still applies to those parts on their own.
 Third-party code under dm/third_party keeps its own license.
 
+The Switch 2 (NVN2 / Ampere) shader translation, the shader chain generation dm/gfx/chains/s2-ampere, comes from nxnative
+(https://github.com/seedds/nxnative, commit d1d5a85c3): its Ampere frontend in Ryujinx.Graphics.Shader (Decoders/DecoderAmpere.cs,
+Instructions/InstEmitAmpere*.cs and the shared translator files it changed), its translator front end Program.cs and its NVN2 parts of
+shader_split.py, dmsh_build.py and dmsh_ampere.py. Copyright (c) 2026 seedds, MIT License: the text is in
+dm/gfx/chains/s2-ampere/gfx/tools/LICENSE-nxnative; the Ryujinx files keep Ryujinx's MIT license (dm/third_party/ryujinx/LICENSE.txt).
+
 Lossless Scaling is not included: frame generation uses the Lossless.dll the player supplies from their own copy.
