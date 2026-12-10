@@ -119,7 +119,9 @@ public final class SetupActivity extends Activity {
     private boolean chainCurrent() { return chainCurrent(this, gameDir()); }
     static boolean chainCurrent(android.content.Context c, File gameDir) {
         String want, have;
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open("shader_chain")))) { want = r.readLine(); } catch (IOException e) { return true; }   // an older build without the asset
+        want = null;   // a game with its own chain (a Switch 2 program on its Switch 1 base's engine: build_apk.py shader_chain_<id>), else the engine's
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open("shader_chain_" + gameDir.getName().toUpperCase(java.util.Locale.ROOT))))) { want = r.readLine(); } catch (IOException e) { }
+        if (want == null) try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getAssets().open("shader_chain")))) { want = r.readLine(); } catch (IOException e) { return true; }   // an older build without the asset
         try (BufferedReader r = new BufferedReader(new FileReader(new File(gameDir, "ready")))) { have = r.readLine(); } catch (IOException e) { return false; }
         return want != null && have != null && want.trim().equals(have.trim());
     }

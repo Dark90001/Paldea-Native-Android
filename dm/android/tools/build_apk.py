@@ -181,6 +181,9 @@ def main():
         seed = g.table('vk_pipelines_seed.bin')   # the pipelines the game used on a phone (android_main.c copies it into the game folder; nvn_vk.c builds them before the game starts)
         if seed.is_file(): z.write(str(seed), 'assets/vk_pipelines_seed.bin')
         z.writestr('assets/shader_chain', shader_chain(g) + '\n')   # the launcher sends players back to setup when their shader pack was made for another chain
+        for f in fam[1:]:   # a family member with its own chain (a Switch 2 program): SetupActivity.chainCurrent reads shader_chain_<id> for its folder
+            c = _game.own_chain(f)
+            if c: z.writestr('assets/shader_chain_' + f.id, c + '\n')
         z.writestr('assets/games', ''.join(f'{f.id}\t{f.get("name")}\t{_game.file_stem(f)}\t{list(f.builds().values())[-1]["display"]}\t{"heavy" if f.get("android_heavy", "off") == "on" else ""}\n' for f in fam))   # the games this app runs, its own first, with the version they need (GameSettings.games)
         z.writestr('assets/setup_from', ''.join(f'{f.id}\t{f.get("setup_from_app")}\n' for f in fam if f.get('setup_from_app', '')))   # an installed app a game can be set up from (SetupActivity)
         z.writestr('assets/app', f'{a.name}\t{g.get("app_repo", "github.com/simipoB/Galar-Native-Android")}\n')   # the app's name and where its official releases are (SetupActivity)

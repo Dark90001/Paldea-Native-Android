@@ -110,6 +110,14 @@ def family(g):   # g, then every profile whose tables_from names it (Pokémon Sh
     return [g] + [o for o in all_games() if o.id != g.id and o.get('tables_from', '') == g.id]
 
 
+def own_chain(g):   # DMSH_CHAIN of g's own dmsh_chain.h ("" when the profile has none)
+    h = g.dir / 'dmsh_chain.h'
+    if h.is_file():
+        for ln in open(h, encoding='utf-8'):
+            if ln.startswith('#define DMSH_CHAIN '): return ln.split('"')[1]
+    return ''
+
+
 def file_stem(g):   # the name in ASCII letters and digits, for files the app writes to Download (Pokémon Shield → PokemonShield)
     n = unicodedata.normalize('NFKD', g.get('name')).encode('ascii', 'ignore').decode()
     return re.sub(r'[^A-Za-z0-9]', '', n)
@@ -201,6 +209,8 @@ def header(g):
          f'#define DM_GAME_LOAD_PACE {({"default": -1, "game": 0, "display": 1, "free": 2})[lpc]}',
          f'#define DM_GAME_DOCS_DIR {q(docs)}',
          '#define DM_GAME_FAMILY {' + ', '.join('{' + q(f.id) + ', ' + q(file_stem(f)) + '}' for f in fam) + '}',
+         # each family member's own shader chain where its profile has one (a Switch 2 program on its Switch 1 base's engine: its own translator generation), else ""
+         '#define DM_GAME_FAMILY_CHAINS {' + ', '.join('{' + q(f.id) + ', ' + q(own_chain(f)) + '}' for f in fam) + '}',
          f'#define DM_GAME_PROGRAM_ID 0x{int(g.get("program_id"), 16):016X}ull',
          f'#define DM_GAME_MODULES {{{", ".join(map(q, mods))}}}',
          f'#define DM_GAME_NMOD {len(mods)}',

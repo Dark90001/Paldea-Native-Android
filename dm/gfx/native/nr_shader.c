@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/resource.h>
@@ -16,6 +17,19 @@
 #include <zlib.h>
 
 int prog_key(const prog_t *p, unsigned stage, uint8_t key[8]);   // hle_nvn.c (the PC player: golden_play.c): a program stage's shader key
+
+// The chain the running program's pack is made with: its family member's own (DM_GAME_FAMILY_CHAINS, game.py: a Switch 2 program on its Switch 1 base's engine has
+// its own translator generation, Scarlet 0400A3D008C5C000), else the engine's DMSH_CHAIN
+#include "game_profile.h"
+uint64_t dm_program_id(void) __attribute__((weak));   // (hle_svc.c; the PC players have none: the profile's own program)
+static const char *nr_chain_for_program(void) {
+#ifdef DM_GAME_FAMILY_CHAINS
+    static const struct { const char *id, *chain; } fc[] = DM_GAME_FAMILY_CHAINS;
+    char id[17]; snprintf(id, sizeof id, "%016llX", (unsigned long long)(dm_program_id ? dm_program_id() : DM_GAME_PROGRAM_ID));
+    for (size_t i = 0; i < sizeof fc / sizeof *fc; i++) if (fc[i].chain[0] && !strcasecmp(fc[i].id, id)) return fc[i].chain;
+#endif
+    return DMSH_CHAIN;
+}
 
 // ---------- Where the SPIR-V comes from ----------
 static const uint8_t *g_pak; static size_t g_pak_n; static uint32_t g_pak_count, g_pak_ver;
@@ -26,7 +40,8 @@ static void pak_open(void) {
     void *m = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0); close(fd);
     if (m == MAP_FAILED || st.st_size < 28 || memcmp(m, "NXSP", 4)) { NLOG("[RED] shader pack %s is not one", path); return; }
     char chain[17] = {0}; memcpy(chain, (const uint8_t *)m + 12, 16);
-    if (strcmp(chain, DMSH_CHAIN)) { NLOG("[RED] shader pack %s has chain %s, this renderer expects %s", path, chain, DMSH_CHAIN); munmap(m, (size_t)st.st_size); return; }
+    const char *want = nr_chain_for_program();
+    if (strcmp(chain, want)) { NLOG("[RED] shader pack %s has chain %s, this renderer expects %s", path, chain, want); munmap(m, (size_t)st.st_size); return; }
     uint32_t ver, count; memcpy(&ver, (const uint8_t *)m + 4, 4); memcpy(&count, (const uint8_t *)m + 8, 4);
     size_t es = ver >= 3 ? 44 : 32;
     if (ver < 1 || ver > 4 || count > ((size_t)st.st_size - 28) / es) { NLOG("[RED] shader pack %s: version %u, index unreadable", path, ver); munmap(m, (size_t)st.st_size); return; }
@@ -69,13 +84,13 @@ static uint32_t *spv_get_gl(const uint8_t key[8], const char *hex, size_t *n) {
             if (c < 0) lo = m + 1; else hi = m; }
         return NULL; }
     const char *d = getenv("DM_SPV_DIR"); char p[1200];
-    snprintf(p, sizeof p, "%s/b-%s/%s.gl.spv", d ? d : ".", DMSH_CHAIN, hex); return file_read(p, n);
+    snprintf(p, sizeof p, "%s/b-%s/%s.gl.spv", d ? d : ".", nr_chain_for_program(), hex); return file_read(p, n);
 }
 static int spv_get_(const uint8_t key[8], const char *hex, uint32_t **spv, size_t *ns, char **vkr, size_t *nr) {
     if (pak_get(key, spv, ns, vkr, nr)) return 1;
     const char *d = getenv("DM_SPV_DIR"); char p[1200];
-    snprintf(p, sizeof p, "%s/b-%s/%s.spv", d ? d : ".", DMSH_CHAIN, hex); *spv = file_read(p, ns);
-    snprintf(p, sizeof p, "%s/b-%s/%s.vkr", d ? d : ".", DMSH_CHAIN, hex); *vkr = file_read(p, nr);
+    snprintf(p, sizeof p, "%s/b-%s/%s.spv", d ? d : ".", nr_chain_for_program(), hex); *spv = file_read(p, ns);
+    snprintf(p, sizeof p, "%s/b-%s/%s.vkr", d ? d : ".", nr_chain_for_program(), hex); *vkr = file_read(p, nr);
     if (*spv && *vkr) return 1;
     free(*spv); free(*vkr); return 0;
 }
@@ -92,7 +107,7 @@ static int spv_get(const uint8_t key[8], const char *hex, uint32_t **spv, size_t
         if (m && mn >= 20 && m[0] == 0x07230203u) { free(*spv); *spv = m; *ns = mn; NLOG("shader %s: the version in %s", hex, p); return 1; }
         free(m); }
     if (!light_on()) return 1;
-    const spv_light *l = spv_light_find(hex, DMSH_CHAIN); const char *why;
+    const spv_light *l = spv_light_find(hex, nr_chain_for_program()); const char *why;
     if (l) { if (spv_light_apply(*spv, *ns / 4, l, &why)) NLOG("shader %s: lighter (%s)", hex, l->what);
              else NLOG("[RED] shader %s: its lighter version does not fit this shader (%s): the game's own", hex, why); }
     else { int k = spv_pcf_apply(*spv, *ns / 4); static int nlog; if (k && nlog++ < 8) NLOG("shader %s: its shadow filter takes %d fewer samples (lighter shaders)", hex, k); }
