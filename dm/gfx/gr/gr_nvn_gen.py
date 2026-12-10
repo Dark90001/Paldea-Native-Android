@@ -19,7 +19,7 @@ PURE = [
     # (2026-12-05, batch 2) initializers / finalizers / setters of the object given, with at most a call into the renderer's backend (mtl_*: the native
     #   renderer's own shim, dm/gfx/native/nr_shim.c, not the NVN layer)
     r'nvnDevice(Initialize|Finalize|InstallDebugCallback|SetWindowOriginMode|SetDepthMode)',
-    r'nvnQueueBuilder\w+', r'nvnQueue(Initialize|Finalize|GetError|Flush)',
+    r'nvnQueueBuilder\w+', r'nvnProgramBuilder\w+', r'nvnProgramInitializeFromBuilder', r'nvnCommandBufferSet(RecordingMode|GeometryProcessingMode|ComputeOverlapMode)', r'nvnQueue(Initialize|Finalize|GetError|Flush)',
     r'nvnSync(Initialize|Finalize)',
     r'nvnCommandBuffer(Initialize|Finalize|SetMemoryCallback|SetMemoryCallbackData|IsRecording|RestoreZCullData|SaveZCullData)',
     r'nvn(Texture|Sampler)PoolGetSize',
@@ -64,7 +64,7 @@ STATIC_BLOCKS = [r'^static const int g_devinfo\[\] = \{', r'^enum \{ DEVINFO_RT 
                  r'^enum \{ NDPOOL = ', r'^static struct dpool_base ', r'^static int g_ntpb, ', r'^static pthread_mutex_t g_dpool_mu ', r'^static struct \{ const void \*cmd; ',
                  r'^static _Atomic uint64_t g_reg_changes;',
                  r'^typedef struct \{ uint8_t key\[6\]\[8\]; uint8_t ok; \} prog_keys_t;', r'^static pthread_mutex_t g_pk_mu ',
-                 r'^typedef struct \{ NVNbufferAddress data; const void \*control; uint64_t ext; \} shader_data_ext;']
+                 r'^typedef struct \{ NVNbufferAddress data; const void \*control; uint64_t ext; \} shader_data_ext;', r'^typedef struct \{ NVNdevice \*dev; const NVNshaderData \*sd; int n; \} prog_builder_t;']
 
 def blocks(src):
     """(name, text) of every NVN(...) / NVN_NOPROTO(...) definition, braces balanced"""
