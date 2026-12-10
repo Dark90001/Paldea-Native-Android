@@ -148,7 +148,9 @@ void svc_guest_range(uint8_t **base, size_t *size) { *base = g_as; *size = RESER
 enum { I_CoreMask=0, I_PriorityMask=1, I_AliasAddr=2, I_AliasSize=3, I_HeapAddr=4, I_HeapSize=5,
        I_TotalMem=6, I_UsedMem=7, I_DebuggerAttached=8, I_ResourceLimit=9, I_IdleTick=10, I_RandomEntropy=11,
        I_AslrAddr=12, I_AslrSize=13, I_StackAddr=14, I_StackSize=15, I_SysResTotal=16, I_SysResUsed=17,
-       I_ProgramId=18, I_InitProcIdRange=19, I_UserExcAddr=20, I_TotalNonSys=21, I_UsedNonSys=22, I_IsApplication=23 };
+       I_ProgramId=18, I_InitProcIdRange=19, I_UserExcAddr=20, I_TotalNonSys=21, I_UsedNonSys=22, I_IsApplication=23, I_FreeThreadCount=24,
+       I_ThreadTickCount=25, I_IsSvcPermitted=26, I_IoRegionHint=27, I_AliasExtraSize=28,
+       I_RemoteAddr=29, I_RemoteSize=30, I_RemoteUsage0=31, I_RemoteUsage1=32, I_PageSize=33 };   // (25-33: Horizon's, Atmosphère kern_svc_info.cpp; the Switch 2 SDKs ask for them)
 
 static uint8_t g_seen[256];
 
@@ -390,7 +392,7 @@ uint64_t svc_dispatch(int num, uint64_t *regs, uint64_t orig_addr) {
     case 0x29: {  // GetInfo(out*, id, handle, subid) → x1 = value
         uint64_t id = regs[1], v = 0;
         switch (id) {
-        case I_CoreMask: v = 7; break;
+        case I_CoreMask: v = dm_sdk_ounce() ? 0x3f : 0x7; break;   // the application's cores: 0-5 on the Switch 2, 0-2 on the Switch (the NPDM thread capabilities; upstream seedds/nxnative)
         case I_PriorityMask: v = 0; break;
         case I_AliasAddr: v = (uint64_t)g_alias; break;   case I_AliasSize: v = g_alias_cap; break;
         case I_HeapAddr:  v = (uint64_t)g_heap;  break;   case I_HeapSize:  v = g_heap_cap;  break;
@@ -406,7 +408,16 @@ uint64_t svc_dispatch(int num, uint64_t *regs, uint64_t orig_addr) {
         case I_ProgramId: { uint64_t dm_program_id(void); v = dm_program_id(); break; }   // default from the game profile's program_id; DM_PROGRAM_ID=hex overrides
         case I_IsApplication: v = 1; break;
         case I_UserExcAddr: { static _Alignas(0x1000) uint8_t ctx[0x1000]; v = (uint64_t)ctx; break; }   // user exception context area: newer SDKs' SetDyingMessageRegion writes to +0x1c0 (0 would write through a null pointer)
-        default: v = 0; break;
+        // The Switch 2 SDKs (taken from upstream seedds/nxnative, MIT): the kernel's page size, which nn::ro::ProtectRelro takes as the RELRO alignment (value - 1 as a
+        //   mask: 0 aborted), and the remote region (types 29-32), whose only user is the GPU driver's own boot (nv::InitializeGraphics → nn::gs), which the host
+        //   replaces: no remote region. The others answered 0, as before they were named
+        case I_PageSize: v = 0x1000; break;
+        // nn::os::GetFreeThreadCount (SDK 11+): pm gives an application 96 threads; a game may create a thread only while this is at least 1. Switch 1 games keep the 0
+        //   they always had here; the Switch 2 program gets a free count (an estimate: the host does not count the live threads)
+        case I_FreeThreadCount: v = dm_sdk_ounce() ? 64 : 0; break;
+        case I_ThreadTickCount: case I_IsSvcPermitted: case I_IoRegionHint: case I_AliasExtraSize:
+        case I_RemoteAddr: case I_RemoteSize: case I_RemoteUsage0: case I_RemoteUsage1: v = 0; break;
+        default: { static uint8_t seen[64]; if (id < 64 && !seen[id]) { seen[id] = 1; LOG("[RED] svc GetInfo: unknown info type %llu (answered 0)", (unsigned long long)id); } v = 0; break; }
         }
         regs[0] = 0; regs[1] = v; return 0;
     }

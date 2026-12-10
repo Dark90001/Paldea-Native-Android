@@ -56,7 +56,8 @@ PURE = [
 NOT = {'nvnTextureBuilderSetPackagedTextureData'}
 HELPERS = ['log_layout', 'tex_swz', 'ev_signal', 'rec', 'copy_view', 'tex_snap', 'bind_state', 'rec_downsample', 'dpool_add', 'dpool_base', 'cb_pool_set', 'reg_note', 'bind_handles',
            'tex_cpu_written', 'write_region_bl', 'write_texels', 'read_texels', 'pk_get', 'pk_drop', 'keys_hash']   # static helpers the copies call (copied too); g_devinfo / nvn_api / g_layout_logged come with them below
-STATIC_BLOCKS = [r'^static const int g_devinfo\[\] = \{', r'^__attribute__\(\(weak\)\) int dm_sdk_major', r'^static void nvn_api\(int api\[2\]\) \{',
+STATIC_BLOCKS = [r'^static const int g_devinfo\[\] = \{', r'^enum \{ DEVINFO_RT = -1 \};', r'^static const int g_devinfo2\[\] = \{',
+                 r'^__attribute__\(\(weak\)\) int dm_sdk_ounce', r'^__attribute__\(\(weak\)\) int dm_sdk_nvn2_item', r'^__attribute__\(\(weak\)\) int dm_sdk_major', r'^static void nvn_api\(int api\[2\]\) \{',
                  r'^static uint64_t g_layout_logged;', r'^typedef struct \{ NVNdevice \*dev; const pool_t \*pool; int64_t off; uint64_t size; \} buf_builder_t;',
                  r'^typedef struct \{ uint32_t magic; const pool_t \*pool; int64_t off; uint64_t size; \} buf_t;',
                  r'^#define REC\(', r'^#define RECN\(', r'^#define SNAP_OFF\(', r'^#define REC_SNAP\(', r'^enum \{ MDI_MAX = ',
