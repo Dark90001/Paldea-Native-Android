@@ -572,3 +572,7 @@ Restore the previous save?	¿Recuperar la partida anterior?
 The backup becomes the save again, and the save you have now becomes the backup, so you can switch back.	La copia de seguridad vuelve a ser la partida, y la partida actual pasa a ser la copia, así que puedes volver a cambiar.
 Restore	Recuperar
 The previous save is back.	La partida anterior ha vuelto.
+%s is not a Switch game file (.nsp, .xci or .nup).	%s no es un archivo de juego de Switch (.nsp, .xci o .nup).
+A Switch 2 dump (.nup) is one file that holds the whole game: choose it alone. It needs no keys.	Un volcado de Switch 2 (.nup) es un solo archivo con el juego completo: elígelo solo. No necesita claves.
+not needed for a .nup file	no hacen falta para un archivo .nup
+A .nup file holds the whole game: choose it alone. Tap Clear, then choose only the .nup file.	Un archivo .nup contiene el juego completo: elígelo solo. Toca Borrar y elige solo el archivo .nup.
