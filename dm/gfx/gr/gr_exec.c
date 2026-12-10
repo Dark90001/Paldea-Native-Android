@@ -759,8 +759,10 @@ void gr_exec_submit(const gr_list *l) {
         static uint64_t ns_run, ns_wait, nd, nb, np, ns_max; static int n;
         uint64_t run = (uint64_t)(t2.tv_sec - t1.tv_sec) * 1000000000ull + (uint64_t)(t2.tv_nsec - t1.tv_nsec), wait = (uint64_t)(t1.tv_sec - t0.tv_sec) * 1000000000ull + (uint64_t)(t1.tv_nsec - t0.tv_nsec);
         ns_run += run; ns_wait += wait; nd += g_draws - d0; nb += g_misses - b0; np += g_passes - p0; if (run > ns_max) ns_max = run;
-        if (++n == 60) { LOG("[gr] last 60 submissions: %.2f ms each in gr (longest %.1f), %.2f ms waiting for another's, %llu draws, %llu passes and %llu secondaries made each",
-                              ns_run / 60e6, ns_max / 1e6, ns_wait / 60e6, (unsigned long long)(nd / 60), (unsigned long long)(np / 60), (unsigned long long)(nb / 60));
+        // (every 60 submissions; a Switch 2 program submits ~128 a frame, so every 3840 there: about one line a second, not 70)
+        const int every = g_gr_game == 5 ? 3840 : 60;
+        if (++n == every) { LOG("[gr] last %d submissions: %.2f ms each in gr (longest %.1f), %.2f ms waiting for another's, %llu draws, %llu passes and %llu secondaries made each",
+                              every, ns_run / (every * 1e6), ns_max / 1e6, ns_wait / (every * 1e6), (unsigned long long)(nd / every), (unsigned long long)(np / every), (unsigned long long)(nb / every));
             n = 0; ns_run = ns_wait = nd = nb = np = ns_max = 0; }
     }
     pthread_mutex_unlock(&g_submit_mu);
@@ -781,7 +783,7 @@ static void submit_locked(const gr_list *l, const uint8_t *nvn) {   // (a gr lis
     gr_vk_frame_end();
     for (int i = 0; i < g_ntransient; i++) gr_vk_secondary_free(g_transient[i]);
     g_ntransient = 0;
-    static uint64_t frames; if (++frames % 300 == 0) LOG("[gr] frame %llu: %llu draws, nested lists: %llu cached hits, %llu built, %llu walked inline; cache emptied %llu times, %llu dropped for a changed descriptor ID (totals); %d kept now",
+    static uint64_t frames; if (++frames % (g_gr_game == 5 ? 12800 : 300) == 0) LOG("[gr] frame %llu: %llu draws, nested lists: %llu cached hits, %llu built, %llu walked inline; cache emptied %llu times, %llu dropped for a changed descriptor ID (totals); %d kept now",
         (unsigned long long)frames, (unsigned long long)g_draws, (unsigned long long)g_hits, (unsigned long long)g_misses, (unsigned long long)g_inline_calls, (unsigned long long)g_cache_drops, (unsigned long long)g_chg_dropped, g_ncache);
 }
 
@@ -800,7 +802,7 @@ void gr_exec_nvn_end(void);
 void gr_exec_nvn_end(void) {
     pass_end(); clears_out();
     { struct timespec t1; clock_gettime(CLOCK_MONOTONIC, &t1); static double acc, mx; static uint64_t d0; static int k; double ms = (t1.tv_sec - g_nvn_t0.tv_sec) * 1e3 + (t1.tv_nsec - g_nvn_t0.tv_nsec) / 1e6; acc += ms; if (ms > mx) mx = ms;
-      if (++k == 60) { LOG("[gr] last 60 submissions: %.2f ms each in gr (longest %.1f), %llu draws each", acc / 60, mx, (unsigned long long)((g_draws - d0) / 60)); k = 0; acc = mx = 0; d0 = g_draws; } }
+      const int every = g_gr_game == 5 ? 3840 : 60; if (++k == every) { LOG("[gr] last %d submissions: %.2f ms each in gr (longest %.1f), %llu draws each", every, acc / every, mx, (unsigned long long)((g_draws - d0) / every)); k = 0; acc = mx = 0; d0 = g_draws; } }
     gr_vk_frame_end();
     for (int i = 0; i < g_ntransient; i++) gr_vk_secondary_free(g_transient[i]);
     g_ntransient = 0;

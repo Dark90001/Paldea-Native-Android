@@ -540,7 +540,9 @@ static void gpu_time(nr_sub *s) {   // the submission's GPU time, every 300 a li
     if (ms < 0 || ms > 10000) return;
     nr_frame_gpu_add(s->frame, ms);
     g_gpu_last = ms; g_gpu_ms[g_gpu_n++] = (float)ms;
-    if (g_gpu_n == 300) { float c[300]; memcpy(c, g_gpu_ms, sizeof c); qsort(c, 300, sizeof *c, fcmp); NLOG("gpu time per submission: p50 %.2f / p95 %.2f / max %.2f ms (300)", c[150], c[285], c[299]); g_gpu_n = 0; nr_mt_stats(); }
+    if (g_gpu_n == 300) { float c[300]; memcpy(c, g_gpu_ms, sizeof c); g_gpu_n = 0;
+        static struct timespec last; struct timespec now; clock_gettime(CLOCK_MONOTONIC, &now);   // at most every 5 s: a Switch 2 program makes ~100 submissions a frame (~10 lines a second)
+        if (!last.tv_sec || now.tv_sec - last.tv_sec >= 5) { last = now; qsort(c, 300, sizeof *c, fcmp); NLOG("gpu time per submission: p50 %.2f / p95 %.2f / max %.2f ms (300)", c[150], c[285], c[299]); nr_mt_stats(); } }
 }
 double nr_gpu_last_ms(void) { return g_gpu_last; }
 // ---------- GPU time from fences (gputime_mode 2: Q_GPU_TIME_OFF, Mali / PowerVR): after each submission an empty one with a fence of its own, which a thread waits for;
