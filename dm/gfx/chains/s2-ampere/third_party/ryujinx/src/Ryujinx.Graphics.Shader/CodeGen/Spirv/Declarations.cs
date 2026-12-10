@@ -265,6 +265,14 @@ namespace Ryujinx.Graphics.Shader.CodeGen.Spirv
                     context.AddCapability(Capability.StorageImageExtendedFormats);
                 }
 
+                // Paldea Native (s2-ampere, Vulkan): an image with no format the translator could name (an Ampere surface access whose format no answer gives) is read and
+                // written without format, which Vulkan allows only with these capabilities (shaderStorageImageRead/WriteWithoutFormat). Metal took it as it was
+                if (context.TargetApi == TargetApi.Vulkan && GetImageFormat(image.Format) == ImageFormat.Unknown)
+                {
+                    context.AddCapability(Capability.StorageImageReadWithoutFormat);
+                    context.AddCapability(Capability.StorageImageWriteWithoutFormat);
+                }
+
                 SpvInstruction imageType = context.TypeImage(
                     context.GetType(image.Format.GetComponentType()),
                     dim,
