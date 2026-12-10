@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The game renderer's hook table (DM_GR=1): which of Sword and Shield 1.3.2's graphics functions go to which host function.
 
-  python3 dm/gfx/gr/gr_table.py <shield main .orig.bin> <sword main .orig.bin> <arceus 1.1.1 main ELF> <scarlet 4.0.0 main.bin>      writes gr_hooks.inc next to this file
+  python3 dm/gfx/gr/gr_table.py <shield main .orig.bin> <sword main .orig.bin> <arceus 1.1.1 main ELF> <scarlet 4.0.0 main.bin> [<scarlet switch 2 main.bin>]      writes gr_hooks.inc next to this file
   (generated: edit HOOKS here, not it. The Arceus ELF: D:/Decomp data/arceus_re_full/arceus_main.elf, where main+X sits at file offset X + 0x2000; Scarlet's main.bin:
   D:/Moved-from-C/nxnative-work/scarlet/main.bin, the decompressed image, main+X at file offset X. Violet 4.0.0's main is the same program: its words are the same)
 
@@ -682,6 +682,9 @@ PAL = [
     ('pale_pass_clear',            0xb53564),
 ]
 
+sys.path.insert(0, HERE)
+from gr_table_s2 import PAL_S2, PAL_S2_LEAVES, S2_BUILD, S2_IMAGE_LEN   # (Scarlet's Switch 2 program: game 5)
+
 def check(b, off):
     h = 2166136261
     for i in range(8):
@@ -713,6 +716,17 @@ def main():
         after = wp == 0xd65f03c0 or (wp & 0x7c000000) == 0x14000000 or (wp & 0xfffffc1f) == 0xd61f0000 or wp == 0
         if not (start and after): print('Scarlet main+%#x (%s) is not a function start: a Ghidra address?' % (off, fn)); bad += 1
         out.append('    { %d, 4, { %#x, 0, %#010x, (void *)%s, "%s" } },' % (mode, off, check(sv, off), fn, fn))
+    # Scarlet's Switch 2 program (game 5, gr_table_s2.py): only with its main.bin as a 5th argument; the check is over the Switch 2 words, so another build skips
+    if len(sys.argv) > 5:
+        s2 = open(sys.argv[5], 'rb').read()
+        if len(s2) != S2_IMAGE_LEN: print('the Switch 2 Scarlet main.bin is not build %s (%d bytes)' % (S2_BUILD, len(s2))); bad += 1
+        else:
+            for fn, off, mode in [h[:2] + (1,) for h in PAL_S2] + [h[:2] + (2,) for h in PAL_S2]:
+                w0 = int.from_bytes(s2[off:off + 4], 'little'); wp = int.from_bytes(s2[off - 4:off], 'little')
+                start = w0 == 0xd503237f or (w0 & 0xffc00000) == 0xa9800000 or (w0 & 0xff8003ff) == 0xd10003ff or off in PAL_S2_LEAVES   # (PACIBSP: Switch 2 non-leaf entries)
+                after = wp in (0xd65f03c0, 0xd65f0bff, 0xd65f0fff, 0) or (wp & 0xfffffc00) in (0xd71f0800, 0xd71f0c00) or (wp & 0x7c000000) == 0x14000000 or (wp & 0xfffffc1f) == 0xd61f0000   # (RET / RETAA / RETAB / UDF / B / BR / BRAA / BRAB)
+                if not (start and after): print('Scarlet Switch 2 main+%#x (%s) is not a function start' % (off, fn)); bad += 1
+                out.append('    { %d, 5, { %#x, 0, %#010x, (void *)%s, "%s" } },' % (mode, off, check(s2, off), fn, fn))
     seen = {}
     for e in out:   # (one host function per game function: two entries at one offset would patch it twice)
         m = re.search(r"\{ (\d), (\d), \{ (0x[0-9a-f]+),", e)

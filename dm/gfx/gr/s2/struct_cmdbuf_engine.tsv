@@ -1,0 +1,7 @@
+nn::gfx CommandBufferImpl<NvnApi>	0xb0 (NVNcommandBuffer*)	0xd0	S1 c8d100 ldr [x0,#0xb0] / S2 1810f0 ldr [x0,#0xd0] (all pal_* hooks)	gr_api_pal.c:15 PAL_CB
+nn::gfx CommandBufferImpl<NvnApi>	0x8 (device -> *NVNdevice)	0x8	S1 b5afd0 / S2 19b8	gr_api_pal.c:81
+nn::gfx CommandBufferImpl<NvnApi>	0x1 (flags byte, bit1 = conservative raster supported)	(not read)	S1 b6d1d4 ldrb [x20,#1] / S2 181310 no check	gr_api_pal.c:162
+nn::gfx DepthStencilStateImpl	0x1a u8 flags	0x1a u16 flags (bit3 same)	S1 b5b158 ldrb / S2 1d28 ldrh	gr_api_pal.c:183
+GF resource reference r	0x70 owner -> owner+0x110 frame index	owner+0x130	S1 b51fb4 ldr [x9,#0x110] / S2 159700..15970c ldr [x8,#0x130] (inside resolver)	gr_api_pal.c:199 pale_res
+GF render ctx	0x28 cb, 0x2d8, 0x2e0, 0x2e8, 0x2f0, 0x2f8, 0x310, 0x378	same	pale_draw S1 b51ef8 / S2 165500, b5a3d8/2ade480, b59d54/2ade554	gr_api_pal.c:185
+GF draw record d	0x58..0xd0 (all fields in pale_draw)	same	pale_draw offset census identical	gr_api_pal.c:194-201

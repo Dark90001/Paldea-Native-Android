@@ -1,0 +1,956 @@
+kind	switch1	switch2	confidence	basis	method	used_at	note
+hook-leaf	0x7f110c	0x15badcc	high	byte-verified	Barrier (leaf): identical NVN call; S2 starts with pacibsp (not a no-prologue leaf any more)	gr_table.py:477	S2 size 84 vs 68
+hook-leaf	0xc8d070	0x181068	high	byte-verified	barrier-order leaf: identical	gr_table.py:477	
+hook-leaf	0x7f0940	0x3df0d8	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 1.0	gr_table.py:477	
+hook-leaf	0x7f0960	0x15ba5d0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 1.0	gr_table.py:477	
+hook-leaf	0x264c798	0x2adeefc	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.4	gr_table.py:477	
+hook-site	0x7f09b4	0x15ba628	high	byte-verified	disasm identical (NVN slot A DispatchCompute addressed directly, no GOT)	gr_table.py:480	NVNcommandBuffer at o+0xd0 (was +0xb0)
+hook-site	0xc8d0f0	0x1810dc	high	byte-verified	disasm identical; calls prim conv 0x15bb20c; A:DrawArrays	gr_table.py:481	cb +0xd0
+hook-site	0x7f09c8	0x15ba63c	high	byte-verified	disasm identical; A:DrawArraysInstanced	gr_table.py:482	cb +0xd0
+hook-site	0x7f0a30	0x15ba6ac	high	byte-verified	disasm identical; A:DrawElementsBaseVertex	gr_table.py:483	cb +0xd0
+hook-site	0x7f0ab0	0x15ba734	high	byte-verified	disasm identical; A:DrawElementsInstanced	gr_table.py:484	cb +0xd0
+hook-site	0x7f0b9c	0x15ba830	high	byte-verified	disasm identical; A:BindVertexBuffer	gr_table.py:485	cb +0xd0
+hook-site	0x7f1150	0x1e38	high	byte-verified	disasm identical; A:BindUniformBuffer (slot GOT 0x39c9450)	gr_table.py:486	cb +0xd0; hot copy placed at start of text
+hook-site	0x7f11bc	0x15bb018	high	byte-verified	disasm identical; A:BindStorageBuffer	gr_table.py:487	cb +0xd0
+hook-site	0xb5afc0	0x19a4	high	byte-verified	disasm identical; A:DeviceGetTextureHandle + A:BindTexture	gr_table.py:488	cb +0xd0; device still *(o+8)
+hook-site	0xc8d140	0x181134	high	byte-verified	disasm identical; A:BindProgram	gr_table.py:489	cb +0xd0; shader +1 flag/+4 stages/+8 program unchanged
+hook-site	0x7f0b48	0x15ba7d4	high	byte-verified	disasm identical; A:BindVertexAttribState/StreamState	gr_table.py:490	cb +0xd0; vertex state +4/+8/+0x10/+0x18 unchanged
+hook-site	0xb6cf4c	0x15baf60	high	byte-verified	disasm identical (copy loop, 0x20 stride); A:SetScissors	gr_table.py:491	cb +0xd0
+hook-site	0xb6d064	0x15bae20	high	byte-verified	disasm identical (0x30 stride); A:SetViewports+SetDepthRanges	gr_table.py:492	cb +0xd0
+hook-site	0xc8d198	0x18133c	high	byte-verified	disasm identical; A:SetDepthRange/Viewports/Scissors/DepthRanges	gr_table.py:493	cb +0xd0; state layout unchanged
+hook-site	0xb6d118	0x181250	high	byte-verified	disasm matches; A:BindPolygonState/PolygonOffsetClamp/BindMultisample/SampleMask/DepthClamp(direct slot 0x3a97260)/RasterizerDiscard/ConservativeRasterEnable	gr_table.py:494	cb +0xd0; rasterizer-state layout unchanged (+0x20/24/28 offsets, +0x1c mask, +0x2d flags); BEHAVIOUR: S2 calls SetConservativeRasterEnable unconditionally (S1 only when cmdbuf byte +1 bit1)
+hook-site	0xb5b260	0x1d80	high	byte-verified	disasm identical; A:BindBlendState loop/ChannelMask/ColorState/BlendColor	gr_table.py:495	cb +0xd0; blend state layout unchanged (+0 array, +0x25 count, +8 color, +0xc chmask, +0x10 blend color)
+hook-site	0xb5b0c4	0x1c90	high	byte-verified	disasm identical; A:BindDepthStencil/StencilValueMask/StencilMask/StencilRef x2/DepthBounds	gr_table.py:496	cb +0xd0; ds state unchanged except flag at +0x1a now read as u16 (ldrh) - bit3 same
+hook-site	0x7966f8	0xc5dea8	high	byte-verified	screen copy: all object offsets identical (+0xd8,+0xe0,+0x100..+0x10c,+0x18e), same NVN calls, calls CopyImage 0x15ba888	gr_table.py:497	CB +0xd0
+hook-site	0x7f0bec	0x15ba888	high	byte-verified	CopyImage: TextureGetTarget x2, ViewSetDefaults/SetLevels x2, CopyTextureToTexture(flags&1); region layout (+0x18 mip u16, +0x1c/+0x20 array) identical	gr_table.py:498	NVNtextureView still 16 bytes on stack; CB +0xd0
+hook-site	0x7a57b0	0xc4b890	high	byte-verified	blend+alpha+cb: same NVN (AlphaTest via GOT, AlphaRef now direct ADRP to table A var), calls 0x1d80 (SetBlendState) and 0x1e38 (SetConstantBuffer)	gr_table.py:499	object offsets unchanged (+0x10,+0x18,+0x20,+0x30,+0x38,+0x40,+0x4a, d+0xc8)
+hook-site	0x7a5cd4	0xc4bd88	high	byte-verified	same structure; alpha compare table at S2 0x2fe3000	gr_table.py:500	
+hook-site	0x7f0dc8	0x15baa90	high	byte-verified	ClearColorTarget: identical NVN sequence (8 calls)	gr_table.py:501	
+hook-site	0x7f0fd0	0x15bac9c	high	byte-verified	ClearDepthStencil: same NVN sequence (SetScissor, SetRenderTargets, ClearDepthStencil x3 modes), same args	gr_table.py:502	CB->NVNcommandBuffer now +0xd0
+hook-site	0x7f10ec	0x15badac	high	byte-verified	Downsample: identical, 32 bytes	gr_table.py:503	
+hook-site	0x7f110c	0x15badcc	high	byte-verified	Barrier (leaf): identical NVN call; S2 starts with pacibsp (not a no-prologue leaf any more)	gr_table.py:504	S2 size 84 vs 68
+hook-site	0xc8d070	0x181068	high	byte-verified	barrier-order leaf: identical	gr_table.py:505	
+hook-site	0xc8d098	0x181054	high	byte-verified	SetLineWidth: identical	gr_table.py:506	
+hook-site	0xb6cfb4	0x1811a0	high	byte-verified	SetRenderTargets: instruction-identical apart from ldp merge and CB offset	gr_table.py:507	ColorTargetView +8 tex /+0x10 view unchanged
+hook-site	0xbcd35c		none	-	no match yet	gr_table.py:508	
+hook-site	0xbcd600	0x4d7e40	medium	call-graph	auto nvn; mnemonic 3-gram sim 0.18	gr_table.py:509	
+hook-site	0xbdf7a4	0x2adc848	high	call-graph	auto nvn; mnemonic 3-gram sim 0.4	gr_table.py:510	
+hook-site	0xcd1a74		none	-	no match yet	gr_table.py:511	
+hook-site	0xcd1c54	0x149d8c	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.16	gr_table.py:512	
+hook-site	0xcd268c		none	-	no match yet	gr_table.py:513	
+hook-site	0xb4fa44		none	-	no match yet	gr_table.py:514	
+hook-site	0xb51134		none	-	no match yet	gr_table.py:515	
+hook-site	0xb51b1c		none	-	no match yet	gr_table.py:516	
+hook-site	0xb51cd4	0x15c8b8	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.19	gr_table.py:517	
+hook-site	0xb52430	0x165cb0	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.19	gr_table.py:518	
+hook-site	0xb52644	0x165e74	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.22	gr_table.py:519	
+hook-site	0xb52858	0x1661fc	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.22	gr_table.py:520	
+hook-site	0xb52a6c	0x1663c0	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.19	gr_table.py:521	
+hook-site	0xb56860	0x166038	low	guessed	auto str+nvn+imm; mnemonic 3-gram sim 0.06	gr_table.py:522	
+hook-site	0xb52e20	0x1642b0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.46	gr_table.py:523	
+hook-site	0xb53978	0x163888	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.48	gr_table.py:524	
+hook-site	0xb56998	0x165a6c	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.27	gr_table.py:525	
+hook-site	0xb59578	0x1652b8	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.17	gr_table.py:526	
+hook-site	0xb59da4	0x168224	high	byte-verified	byte-verified: shrink-wrapped entry (LDRB W9,[X1] early-out before PACIBSP at 0x168254); S1 b59dbc reads the same byte first	gr_table.py:527	auto matcher had the PACIBSP block 0x168254 (mid-function)
+hook-site	0xb5a30c	0x2ade574	high	byte-verified	disasm identical (B:CopyBufferToBuffer)	gr_table.py:528	unchanged
+hook-site	0xb59a3c		none	-	no match yet	gr_table.py:529	
+hook-site	0xb59ac8		none	-	no match yet	gr_table.py:530	
+hook-site	0xb59b6c		none	-	no match yet	gr_table.py:531	
+hook-site	0xb59d54	0x2ade554	high	byte-verified	disasm identical leaf (B:DrawTransformFeedback, ctx+0x310)	gr_table.py:532	unchanged; S2 entry is a leaf with no PACIBSP
+hook-site	0xb5a258	0x2ade3c4	high	byte-verified	disasm identical (B:MultiDrawArraysIndirectCount); auto matcher had swapped it with b5a3d8	gr_table.py:533	unchanged args
+hook-site	0xb5a3d8	0x2ade480	high	byte-verified	disasm identical (B:MultiDrawElementsIndirectCount, reads ctx+0x2f0/0x2f8/0x378)	gr_table.py:534	unchanged
+hook-site	0x260b0c4	0x2ade354	high	byte-verified	disasm identical (B:DrawArraysIndirect)	gr_table.py:535	unchanged; BufferGetAddress via direct slot 0x3b097c0
+hook-site	0xb6035c		none	-	no match yet	gr_table.py:536	
+hook-site	0xb60930		none	-	no match yet	gr_table.py:537	
+hook-site	0xb60b48		none	-	no match yet	gr_table.py:538	
+hook-site	0xb64f10		none	-	no match yet	gr_table.py:539	
+hook-site	0xb50980	0x163fa0	high	call-graph	auto nvn; mnemonic 3-gram sim 0.31	gr_table.py:540	
+hook-site	0xb50d00	0x163cd0	medium	call-graph	auto nvnset; mnemonic 3-gram sim 0.29	gr_table.py:541	
+hook-site	0xb53d38		none	-	no match yet	gr_table.py:542	
+hook-site	0xbcb644	0x4d6f18	low	guessed	auto callgraph; mnemonic 3-gram sim 0.04	gr_table.py:543	
+hook-site	0xbcbec8	0x4d7328	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.33	gr_table.py:544	
+hook-site	0xbcc1c0	0x7cabe0	low	guessed	auto str+nvn+imm; mnemonic 3-gram sim 0.05	gr_table.py:545	
+hook-site	0xbcca8c	0x4d7a00	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.45	gr_table.py:546	
+hook-site	0x264c70c	0x2ad81d0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.38	gr_table.py:547	
+hook-site	0x264c798	0x2adeefc	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.4	gr_table.py:548	
+hook-site	0x2654328	0x2ade9ac	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.53	gr_table.py:549	
+hook-site	0x26545a8	0x2adea58	high	call-graph	auto nvn; mnemonic 3-gram sim 0.39	gr_table.py:550	
+hook-site	0x7eff70	0x15b9ba0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 1.0	gr_table.py:551	
+hook-site	0x7eff90	0x15b9bc0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 1.0	gr_table.py:552	
+hook-site	0x7effb0	0x15b9be0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 1.0	gr_table.py:553	
+hook-site	0x7f06f0	0x15ba320	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.21	gr_table.py:554	
+hook-site	0x7f0810	0x15ba4a0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.46	gr_table.py:555	
+hook-site	0x7f08f0	0x15ba594	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.92	gr_table.py:556	
+hook-site	0x7f0928	0x3df0c4	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.33	gr_table.py:557	
+hook-site	0x7f0940	0x3df0d8	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 1.0	gr_table.py:558	
+hook-site	0x7f0960	0x15ba5d0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 1.0	gr_table.py:559	
+hook-site	0x7f0980	0x15ba5f0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.91	gr_table.py:560	
+hook-site	0x7f1228	0x15bb090	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.33	gr_table.py:561	
+hook-site	0x7f1400		none	-	no match yet	gr_table.py:562	
+hook-site	0x7f16b4	0x15bb310	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.7	gr_table.py:563	
+hook-site	0x7f1714	0x15bb380	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.48	gr_table.py:564	
+hook-site	0x7f1978	0x15bb5f0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.49	gr_table.py:565	
+hook-site	0x7f1bd8	0x15bb880	low	guessed	auto callgraph; mnemonic 3-gram sim 0.19	gr_table.py:566	
+hook-site	0x7f1c84	0x15bb910	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.92	gr_table.py:567	
+hook-site	0x7f21fc	0x15bc140	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.66	gr_table.py:568	
+hook-site	0x7f26fc	0x15bc688	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.28	gr_table.py:569	
+hook-site	0x7f2758	0x15bc708	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.33	gr_table.py:570	
+hook-site	0x7f27e0	0x15bc7b4	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.46	gr_table.py:571	
+hook-site	0x7f28e0	0x15bc8b8	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.49	gr_table.py:572	
+hook-site	0x7f29a4	0x15bc984	low	guessed	auto str+nvn+imm; mnemonic 3-gram sim 0.0	gr_table.py:573	
+hook-site	0xcdef7c	0x28f9f0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.44	gr_table.py:574	
+hook-site	0xcdf110	0x28fa8c	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.44	gr_table.py:575	
+hook-site	0xcdf1e0	0x28fb80	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.59	gr_table.py:576	
+hook-site	0xd5c07c	0x29f270	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.92	gr_table.py:577	
+hook-site	0xd5c0b4	0x29f2ac	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.85	gr_table.py:578	
+hook-site	0x7d9900	0xc97780	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.66	gr_table.py:579	
+hook-site	0xda1c84		none	-	no match yet	gr_table.py:580	
+hook-site	0xda2920	0x3df2c0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.52	gr_table.py:581	
+hook-site	0xeacacc	0x3dc970	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.24	gr_table.py:582	
+hook-site	0xead338	0x3dd3e0	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.39	gr_table.py:583	
+hook-site	0x135b6a4	0x7ac68c	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.44	gr_table.py:584	
+hook-site	0x158773c	0x8f30c8	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.14	gr_table.py:585	
+hook-site	0x1587960	0x8f2f34	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.43	gr_table.py:586	
+hook-site	0x261ab74	0x15bb94c	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.58	gr_table.py:587	
+hook-site	0xb60fc4		none	-	no match yet	gr_table.py:588	
+hook-site	0xb59b80		none	-	no match yet	gr_table.py:589	
+hook-site	0xbcbb30		none	-	no match yet	gr_table.py:590	
+hook-site	0xbcb5e4	0x4d6eac	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.44	gr_table.py:591	
+hook-site	0xbcb51c	0x4d6d70	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.29	gr_table.py:592	
+hook-site	0xbcc290	0x4d75c0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.6	gr_table.py:593	
+hook-site	0x262d830		none	-	no match yet	gr_table.py:594	
+hook-site	0x262d8e4		none	-	no match yet	gr_table.py:595	
+hook-site	0x262d998		none	-	no match yet	gr_table.py:596	
+hook-site	0x262da4c		none	-	no match yet	gr_table.py:597	
+hook-site	0x262de60		none	-	no match yet	gr_table.py:598	
+hook-site	0x262df10		none	-	no match yet	gr_table.py:599	
+hook-site	0x262dfc4		none	-	no match yet	gr_table.py:600	
+hook-site	0x262e078		none	-	no match yet	gr_table.py:601	
+hook-site	0x262e12c		none	-	no match yet	gr_table.py:602	
+hook-site	0x26313fc		none	-	no match yet	gr_table.py:603	
+hook-site	0x2638824		none	-	no match yet	gr_table.py:604	
+hook-site	0x26388d8		none	-	no match yet	gr_table.py:605	
+hook-site	0x2638e48		none	-	no match yet	gr_table.py:606	
+hook-site	0x2638efc		none	-	no match yet	gr_table.py:607	
+hook-site	0x263aa30		none	-	no match yet	gr_table.py:608	
+hook-site	0x263aae4		none	-	no match yet	gr_table.py:609	
+hook-site	0x263adf0		none	-	no match yet	gr_table.py:610	
+hook-site	0x263afe4		none	-	no match yet	gr_table.py:611	
+hook-site	0x262dc14		none	-	no match yet	gr_table.py:612	
+hook-site	0x262ddc4		none	-	no match yet	gr_table.py:613	
+hook-site	0x2633730		none	-	no match yet	gr_table.py:614	
+hook-site	0x26173e0		none	-	no match yet	gr_table.py:615	
+hook-site	0x261761c		none	-	no match yet	gr_table.py:616	
+hook-site	0x2629ba8		none	-	no match yet	gr_table.py:617	
+hook-site	0x2629100		none	-	no match yet	gr_table.py:618	
+hook-site	0x264c888		none	-	no match yet	gr_table.py:619 gr_table.py:667	
+hook-site	0x2650948	0x2add888	low	guessed	auto str+nvn+imm; mnemonic 3-gram sim 0.0	gr_table.py:620	
+hook-site	0x265095c	0x2add564	low	guessed	auto str+nvn+imm; mnemonic 3-gram sim 0.0	gr_table.py:621	
+hook-site	0x2653d94	0x2added8	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.74	gr_table.py:622	
+hook-site	0xb54a28	0x15abc0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.44	gr_table.py:623	
+hook-site	0xb553f0	0x15a2a0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.43	gr_table.py:624	
+hook-site	0xb55d98	0x15b440	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.5	gr_table.py:625	
+hook-site	0xb56c7c	0x15bd60	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.53	gr_table.py:626	
+hook-site	0xb58538	0x166ec0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.58	gr_table.py:627	
+hook-site	0x2629848		none	-	no match yet	gr_table.py:628	
+hook-site	0xda1db8	0x2ebc60	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.54	gr_table.py:629	
+hook-site	0xb769fc	0x112b80	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.51	gr_table.py:630	
+hook-site	0xb77208	0x112cb8	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.52	gr_table.py:631	
+hook-site	0xc07e98		none	-	no match yet	gr_table.py:632	
+hook-site	0xc07cf8	0x36ce68	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.27	gr_table.py:633	
+hook-site	0xcd197c		none	-	no match yet	gr_table.py:634	
+hook-site	0xedfe2c		none	-	no match yet	gr_table.py:635	
+hook-site	0xee0a78		none	-	no match yet	gr_table.py:636	
+hook-site	0x183a4a8		none	-	no match yet	gr_table.py:637	
+hook-site	0xd64be0		none	-	no match yet	gr_table.py:638	
+hook-site	0xe39328		none	-	no match yet	gr_table.py:639	
+hook-site	0x2078018		none	-	no match yet	gr_table.py:640	
+hook-site	0x2ab8f2c		none	-	no match yet	gr_table.py:641	
+hook-site	0x15875e8	0x8f2f94	medium	call-graph	auto nvn; mnemonic 3-gram sim 0.29	gr_table.py:642	
+hook-site	0x158779c	0x8f2e04	medium	call-graph	auto nvn; mnemonic 3-gram sim 0.29	gr_table.py:643	
+hook-site	0x15be980	0x9298a8	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.61	gr_table.py:644	
+hook-site	0x107f060	0x3535b0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.66	gr_table.py:645	
+hook-site	0xc571f4	0x1396b0	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.27	gr_table.py:646	
+hook-site	0x107ee18		none	-	no match yet	gr_table.py:647	
+hook-site	0xc57df4	0x2adcae8	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.13	gr_table.py:648	
+hook-site	0xc5833c	0x2adcbf0	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.2	gr_table.py:649	
+hook-site	0xc58900	0xc05e4	medium	call-graph	auto nvn; mnemonic 3-gram sim 0.23	gr_table.py:650	
+hook-site	0x107f334	0x3533d8	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.28	gr_table.py:651	
+hook-site	0x107f914	0x3537fc	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.29	gr_table.py:652	
+hook-site	0xdc1eb8	0x24d75c	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.23	gr_table.py:653	
+hook-site	0x2ac72d8	0x2adcd88	high	call-graph	auto nvnset2; mnemonic 3-gram sim 0.35	gr_table.py:654	
+hook-site	0x2ac7530		none	-	no match yet	gr_table.py:655	
+hook-site	0xc56874	0x1390bc	low	guessed	auto callgraph; mnemonic 3-gram sim 0.19	gr_table.py:656	
+hook-site	0x107e498		none	-	no match yet	gr_table.py:657	
+hook-site	0xdc13d4		none	-	no match yet	gr_table.py:658	
+hook-site	0x2ac77b8		none	-	no match yet	gr_table.py:659	
+hook-site	0x2ac7d10		none	-	no match yet	gr_table.py:660	
+hook-site	0xc07784	0x36ca60	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.16	gr_table.py:661	
+hook-site	0x12e94e4	0x794a20	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.17	gr_table.py:662	
+hook-site	0xb7642c	0xbabe80	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.31	gr_table.py:663	
+hook-site	0xb76ba4	0xbac4a0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.37	gr_table.py:664	
+hook-site	0xea2ee8	0x2adb4d8	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.18	gr_table.py:665	
+hook-site	0x1587e24	0x8f3780	high	call-graph	auto nvn; mnemonic 3-gram sim 0.5	gr_table.py:666	
+hook-site	0x1584fe4	0x8f1748	low	guessed	auto nvn; mnemonic 3-gram sim 0.07	gr_table.py:668	
+hook-site	0xccfe14		none	-	no match yet	gr_table.py:669	
+hook-site	0x2b79f60	0x179a0	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.56	gr_table.py:670	
+hook-site	0x14b28b8	0x7d7c20	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.51	gr_table.py:671	
+hook-site	0x1664ce4		none	-	no match yet	gr_table.py:672	
+hook-site	0x2652b60	0x159cd4	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.29	gr_table.py:673	
+hook-site	0xb51ef8	0x165500	high	byte-verified	disasm matches (same field offsets, same B: NVN slots, same tail calls)	gr_table.py:674	draw record + ctx offsets unchanged (d+0x58..0xd0, ctx+0x28/0x2d8/0x2e0/0x2e8/0x2f0/0x2f8/0x378); the resolver call changed: S2 calls res(r, 0) instead of res(*(*(r+0x70)+0x110), r+0x30) - see 0xbcbbb0
+hook-site	0xb507dc		none	-	no match yet	gr_table.py:675	
+hook-site	0xb537f0		none	-	no match yet	gr_table.py:676	
+hook-site	0xb50644		none	-	no match yet	gr_table.py:677	
+hook-site	0xb60e30	0x2ade1a8	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.63	gr_table.py:678	
+hook-site	0xb578d0	0x167b98	high	byte-verified	byte-verified: shrink-wrapped entry (LDRB W8,[X3]; CBZ before PACIBSP at 0x167ba0), same as S1 b578e8	gr_table.py:679	auto matcher had 0x167ba0 (mid-function)
+hook-site	0xb51920	0x1633e4	medium	call-graph	auto nvn; mnemonic 3-gram sim 0.19	gr_table.py:680	
+hook-site	0xb515a4	0x1632b0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.48	gr_table.py:681	
+hook-site	0xb53564	0x163184	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.75	gr_table.py:682	
+table-slot-A	0x4700308	0x3a97180	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:17	nvnCommandBufferDispatchCompute; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47002a0	0x3a970d0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:17	nvnCommandBufferDrawArrays; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47002b8	0x3a970e8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:17	nvnCommandBufferDrawArraysInstanced; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47002b0	0x3a970e0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:17	nvnCommandBufferDrawElementsBaseVertex; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47002c0	0x3a970f0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:17	nvnCommandBufferDrawElementsInstanced; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47001c0	0x3a96fd8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:18	nvnCommandBufferBindVertexAttribState; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47001c8	0x3a96fe0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:18	nvnCommandBufferBindVertexStreamState; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700320	0x3a97198	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:18	nvnCommandBufferSetViewports; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x4700338	0x3a971b0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:18	nvnCommandBufferSetScissors; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x4700340	0x3a971b8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:18	nvnCommandBufferSetDepthRange; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700350	0x3a971c8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:18	nvnCommandBufferSetDepthRanges; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x47001b0	0x3a96fc8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:19	nvnCommandBufferBindPolygonState; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47003c8	0x3a97240	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:19	nvnCommandBufferSetPolygonOffsetClamp; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47001a8	0x3a96fc0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:19	nvnCommandBufferBindMultisampleState; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47003d8	0x3a97250	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:19	nvnCommandBufferSetSampleMask; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47003e8	0x3a97260	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:19	nvnCommandBufferSetDepthClamp; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47003e0	0x3a97258	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:19	nvnCommandBufferSetRasterizerDiscard; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47003f0	0x3a97268	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:20	nvnCommandBufferSetConservativeRasterEnable; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700190	0x3a96fa8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:20	nvnCommandBufferBindBlendState; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700198	0x3a96fb0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:20	nvnCommandBufferBindChannelMaskState; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47001a0	0x3a96fb8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:20	nvnCommandBufferBindColorState; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47003b0	0x3a97228	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:20	nvnCommandBufferSetBlendColor; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47001b8	0x3a96fd0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:20	nvnCommandBufferBindDepthStencilState; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700398	0x3a97210	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:21	nvnCommandBufferSetStencilValueMask; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47003a0	0x3a97218	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:21	nvnCommandBufferSetStencilMask; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47003a8	0x3a97220	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:21	nvnCommandBufferSetStencilRef; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700348	0x3a971c0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:21	nvnCommandBufferSetDepthBounds; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47001d0	0x3a96fe8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:22	nvnCommandBufferBindProgram; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47001d8	0x3a96ff0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:22	nvnCommandBufferBindVertexBuffer; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ff650	0x3a96338	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:22	nvnDeviceGetTextureHandle; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700228	0x3a97058	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:22	nvnCommandBufferBindTexture; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47001e8	0x3a97000	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:22	nvnCommandBufferBindUniformBuffer; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700210	0x3a97028	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal.c:22	nvnCommandBufferBindStorageBuffer; table A; S1 uses 1, S2 uses 1
+fn	0x7f1388	0x15bb20c	high	byte-verified	same LUT code; table S1 0x3c2e7dc -> S2 0x3080f54 (15 entries identical)	gr_api_pal.c:24	unchanged
+fn	0x7f13dc	0x15bb278	high	byte-verified	same LUT code; table 0x3c2e830 -> 0x3080fb4 (0,1,2 identical)	gr_api_pal.c:25	unchanged
+fn	0x7f13fc	0x15bb298	high	call-graph	both a bare RET (GpuAddress passthrough)	gr_api_pal.c:26	unchanged
+fn	0x7f1398	0x15bb21c	high	byte-verified	same LUT code; table 0x3c2e818 -> 0x3080f90	gr_api_pal.c:27 gr_api_pal_gfx3.c:117	S2 table has 9 entries (0,3,4,2,1,5,8,6,7): shader stages 6..8 added (task/mesh?); 0..5 unchanged
+fn	0x7f13a8	0x15bb22c	high	byte-verified	same bit-shuffle + extra bits	gr_api_pal.c:90	S2 also maps stage bit 6->bit 8, bits 7/8->0x40/0x80 (new stages); old bits unchanged
+table-slot-B	0x475d6b0	0x3b0a058	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:192	nvnCommandBufferDrawArrays; table B; S1 uses 1, S2 uses 3
+table-slot-B	0x475d6b8	0x3b0a060	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:192	nvnCommandBufferDrawElements; table B; S1 uses 1, S2 uses 3
+table-slot-B	0x475d6c0	0x3b0a068	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:192	nvnCommandBufferDrawElementsBaseVertex; table B; S1 uses 1, S2 uses 3
+table-slot-B	0x475d6c8	0x3b0a070	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:192	nvnCommandBufferDrawArraysInstanced; table B; S1 uses 1, S2 uses 3
+table-slot-B	0x475d6d0	0x3b0a078	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:192	nvnCommandBufferDrawElementsInstanced; table B; S1 uses 2, S2 uses 5
+table-slot-B	0x475d6e0	0x3b0a088	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:193	nvnCommandBufferDrawElementsIndirect; table B; S1 uses 1, S2 uses 3
+table-slot-B	0x475d718	0x3b0a108	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:193	nvnCommandBufferDispatchCompute; table B; S1 uses 1, S2 uses 3
+table-slot-B	0x475d7c8	0x3b0a1b8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:193	nvnCommandBufferSetPointSize; table B; S1 uses 0, S2 uses 0; NOT CALLED through this table in S2 (the S2 code path changed)
+table-slot-B	0x475d7d0	0x3b0a1c0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:193	nvnCommandBufferSetLineWidth; table B; S1 uses 1, S2 uses 3
+table-slot-B	0x475d860	0x3b0a260	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:193 gr_api_pal_eng.c:43	nvnCommandBufferReportCounter; table B; S1 uses 5, S2 uses 11
+table-slot-B	0x475d868	0x3b0a268	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:194 gr_api_pal_eng.c:44	nvnCommandBufferResetCounter; table B; S1 uses 2, S2 uses 4
+table-slot-B	0x475ce50	0x3b097c0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:194 gr_api_pal_eng.c:47	nvnBufferGetAddress; table B; S1 uses 23, S2 uses 33
+table-slot-B	0x475ce78	0x3b097e8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:194 gr_api_pal_eng.c:47	nvnBufferGetSize; table B; S1 uses 6, S2 uses 12
+table-slot-B	0x475d5f8	0x3b09f88	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:194 gr_api_pal_eng.c:38	nvnCommandBufferBindUniformBuffer; table B; S1 uses 3, S2 uses 4
+table-slot-B	0x475d620	0x3b09fb0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:194	nvnCommandBufferBindStorageBuffer; table B; S1 uses 1, S2 uses 5
+table-slot-B	0x475d638	0x3b09fe0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:194 gr_api_pal_eng.c:38	nvnCommandBufferBindTexture; table B; S1 uses 6, S2 uses 24
+table-slot-B	0x475d730	0x3b0a120	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:195	nvnCommandBufferSetViewports; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d748	0x3b0a138	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:195 gr_api_pal_eng.c:40	nvnCommandBufferSetScissors; table B; S1 uses 3, S2 uses 7
+table-slot-B	0x475d750	0x3b0a140	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:195	nvnCommandBufferSetDepthRange; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d6f8	0x3b0a0e8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:195	nvnCommandBufferClearColor; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d710	0x3b0a100	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:195 gr_api_pal_eng.c:44	nvnCommandBufferClearDepthStencil; table B; S1 uses 3, S2 uses 3
+table-slot-B	0x475d650	0x3b09ff8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:196	nvnCommandBufferBindImage; table B; S1 uses 4, S2 uses 4
+table-slot-B	0x475ca60	0x3b092c0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:196	nvnDeviceGetTextureHandle; table B; S1 uses 1, S2 uses 4
+table-slot-B	0x475ca70	0x3b092d0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:196	nvnDeviceGetImageHandle; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d5d0	0x3b09f60	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:196	nvnCommandBufferBindVertexAttribState; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d5d8	0x3b09f68	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:196	nvnCommandBufferBindVertexStreamState; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d5e8	0x3b09f78	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal.c:196	nvnCommandBufferBindVertexBuffer; table B; S1 uses 1, S2 uses 1
+fn	0xbcbbb0	0x1596c0	high	byte-verified	same body (tag at +0x30 eor/asr, 0x18-byte entries, jump table on tag<=0x13)	gr_api_pal.c:199 gr_api_pal_eng.c:54 gr_api_pal_eng2.c:32 gr_api_pal_eng3.c:276 gr_api_pal_eng3.c:292 gr_api_pal_gfx3.c:206 +2 more	SIGNATURE CHANGED: S1 res(u64 frame, const u8 *r+0x30); S2 res(const u8 *r, int32 frame_delta): frame = *(*(r+0x70)+0x130) + delta (owner field +0x110 -> +0x130); pale_res() must become GR_FN(0x1596c0)(r, 0)
+fn	0x260b0c4	0x2ade354	high	byte-verified	disasm identical (B:DrawArraysIndirect)	gr_api_pal.c:231	unchanged; BufferGetAddress via direct slot 0x3b097c0
+fn	0xb5a258	0x2ade3c4	high	byte-verified	disasm identical (B:MultiDrawArraysIndirectCount); auto matcher had swapped it with b5a3d8	gr_api_pal.c:232	unchanged args
+fn	0xb5a3d8	0x2ade480	high	byte-verified	disasm identical (B:MultiDrawElementsIndirectCount, reads ctx+0x2f0/0x2f8/0x378)	gr_api_pal.c:253	unchanged
+fn	0xb533c4		none	-	no match yet	gr_api_pal.c:357	
+fn	0xb53224		none	-	no match yet	gr_api_pal.c:357	
+fn	0xb53978	0x163888	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.48	gr_api_pal.c:402	
+table-slot-B	0x475d580	0x3b09f10	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:38	nvnCommandBufferBeginRecording; table B; S1 uses 3, S2 uses 4
+table-slot-B	0x475d588	0x3b09f18	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:38	nvnCommandBufferEndRecording; table B; S1 uses 3, S2 uses 4
+table-slot-B	0x475d590	0x3b09f20	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:38	nvnCommandBufferCallCommands; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d5e0	0x3b09f70	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:38	nvnCommandBufferBindProgram; table B; S1 uses 1, S2 uses 3
+table-slot-B	0x475d7a8	0x3b0a198	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:39	nvnCommandBufferSetStencilValueMask; table B; S1 uses 1, S2 uses 4
+table-slot-B	0x475d7b0	0x3b0a1a0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:39	nvnCommandBufferSetStencilMask; table B; S1 uses 1, S2 uses 4
+table-slot-B	0x475d7b8	0x3b0a1a8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:39	nvnCommandBufferSetStencilRef; table B; S1 uses 1, S2 uses 4
+table-slot-B	0x475d800	0x3b0a1f0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:39	nvnCommandBufferSetConservativeRasterEnable; table B; S1 uses 1, S2 uses 3
+table-slot-B	0x475d808	0x3b0a1f8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:39	nvnCommandBufferSetConservativeRasterDilate; table B; S1 uses 1, S2 uses 3
+table-slot-B	0x475d7d8	0x3b0a1c8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:40	nvnCommandBufferSetPolygonOffsetClamp; table B; S1 uses 1, S2 uses 3
+table-slot-B	0x475d7f8	0x3b0a1e8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:40	nvnCommandBufferSetDepthClamp; table B; S1 uses 1, S2 uses 3
+table-slot-B	0x475d758	0x3b0a148	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:40	nvnCommandBufferSetDepthBounds; table B; S1 uses 1, S2 uses 3
+table-slot-B	0x475d5b0	0x3b09f40	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:40	nvnCommandBufferBindColorState; table B; S1 uses 2, S2 uses 4
+table-slot-B	0x475d7c0	0x3b0a1b0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:41	nvnCommandBufferSetBlendColor; table B; S1 uses 1, S2 uses 3
+table-slot-B	0x475d7e0	0x3b0a1d0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:41	nvnCommandBufferSetAlphaRef; table B; S1 uses 1, S2 uses 3
+table-slot-B	0x475d5a0	0x3b09f30	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:41	nvnCommandBufferBindBlendState; table B; S1 uses 1, S2 uses 25
+table-slot-B	0x475d5c0	0x3b09f50	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:41	nvnCommandBufferBindPolygonState; table B; S1 uses 1, S2 uses 4
+table-slot-B	0x475d5c8	0x3b09f58	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:41	nvnCommandBufferBindDepthStencilState; table B; S1 uses 1, S2 uses 4
+table-slot-B	0x475d5a8	0x3b09f38	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:41	nvnCommandBufferBindChannelMaskState; table B; S1 uses 1, S2 uses 4
+table-slot-B	0x475d5b8	0x3b09f48	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:42	nvnCommandBufferBindMultisampleState; table B; S1 uses 1, S2 uses 4
+table-slot-B	0x475d610	0x3b09fa0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:42	nvnCommandBufferBindTransformFeedbackBuffer; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d7f0	0x3b0a1e0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:42	nvnCommandBufferSetRasterizerDiscard; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d688	0x3b0a030	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:42	nvnCommandBufferBeginTransformFeedback; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d690	0x3b0a038	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:42	nvnCommandBufferEndTransformFeedback; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d6a8	0x3b0a050	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:42	nvnCommandBufferDrawTransformFeedback; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d888	0x3b0a2a8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:43	nvnCommandBufferSetRenderTargets; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d828	0x3b0a220	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:43	nvnCommandBufferCopyTextureToTexture; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d818	0x3b0a210	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:43	nvnCommandBufferCopyBufferToTexture; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d820	0x3b0a218	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:43	nvnCommandBufferCopyTextureToBuffer; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d830	0x3b0a228	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:43	nvnCommandBufferCopyBufferToBuffer; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d6e8	0x3b0a090	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:44	nvnCommandBufferMultiDrawArraysIndirectCount; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d6f0	0x3b0a098	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:44	nvnCommandBufferMultiDrawElementsIndirectCount; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d6d8	0x3b0a080	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:44	nvnCommandBufferDrawArraysIndirect; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d8a0	0x3b0a2c0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:45	nvnCommandBufferDownsample; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d8c0	0x3b0a2e0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:45	nvnCommandBufferBarrier; table B; S1 uses 2, S2 uses 2
+table-slot-B	0x475d8d8	0x3b0a2f8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:45	nvnCommandBufferSetTexturePool; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d8e0	0x3b0a300	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:45	nvnCommandBufferSetSamplerPool; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d8e8	0x3b0a308	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:45	nvnCommandBufferSetShaderScratchMemory; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d540	0x3b09ec8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:45	nvnCommandBufferAddCommandMemory; table B; S1 uses 2, S2 uses 10
+table-slot-B	0x475d548	0x3b09ed0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:46	nvnCommandBufferAddControlMemory; table B; S1 uses 1, S2 uses 7
+table-slot-B	0x475d510	0x3b09e90	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:46	nvnCommandBufferInitialize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d518	0x3b09e98	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:46 gr_api_pal_gfx.c:53	nvnCommandBufferFinalize; table B; S1 uses 3, S2 uses 1
+table-slot-B	0x475d528	0x3b09ea8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:46	nvnCommandBufferSetMemoryCallback; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d530	0x3b09eb0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:46	nvnCommandBufferSetMemoryCallbackData; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475ca48	0x3b092a8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng.c:47 gr_api_pal_eng2.c:163 gr_api_pal_gfx3.c:193 gr_api_pal_gfx4.c:29	nvnDeviceGetInteger; table B; S1 uses 6, S2 uses 14
+fn	0x343c290	0x2ec2540	high	byte-verified	PLT stub of the same import	gr_api_pal_eng.c:98 gr_api_pal_eng3.c:20 gr_api_pal_gfx.c:262 gr_api_pal_gfx4.c:67 gr_api_pal_gfx5.c:2766	_ZN2nn2os16GetCurrentThreadEv
+fn	0x343e5d0	0x2ec2560	high	byte-verified	PLT stub of the same import	gr_api_pal_eng.c:99 gr_api_pal_eng3.c:21 gr_api_pal_gfx.c:263 gr_api_pal_gfx4.c:73 gr_api_pal_gfx4.c:84 gr_api_pal_gfx5.c:2772 +1 more	_ZN2nn2os14WaitLightEventEPNS0_14LightEventTypeE
+fn	0x343e5e0	0x2ec2590	high	byte-verified	PLT stub of the same import	gr_api_pal_eng.c:100 gr_api_pal_eng3.c:22 gr_api_pal_gfx.c:264 gr_api_pal_gfx4.c:80 gr_api_pal_gfx4.c:89 gr_api_pal_gfx5.c:2779 +1 more	_ZN2nn2os16SignalLightEventEPNS0_14LightEventTypeE
+fn	0x343c640	0x2ec2580	high	byte-verified	PLT stub of the same import	gr_api_pal_eng.c:101 gr_api_pal_eng2.c:73 gr_api_pal_eng3.c:23 gr_api_pal_gfx.c:395 gr_api_pal_gfx2.c:541 gr_api_pal_gfx3.c:277 +2 more	abort
+bss	0x4765a38		none	-	not yet	gr_api_pal_eng.c:107 gr_api_pal_eng3.c:26 gr_api_pal_gfx3.c:223 gr_api_pal_gfx4.c:46 gr_api_pal_gfx5.c:2749	
+fn	0x343cf10	0x2ec2520	high	byte-verified	PLT stub of the same import	gr_api_pal_eng.c:108 gr_api_pal_eng3.c:27 gr_api_pal_gfx3.c:78 gr_api_pal_gfx3.c:224 gr_api_pal_gfx3.c:242 gr_api_pal_gfx4.c:47 +1 more	__cxa_guard_acquire
+fn	0xf538c0	0x17f3d0	low	guessed	auto callgraph; mnemonic 3-gram sim 0.13	gr_api_pal_eng.c:109 gr_api_pal_eng3.c:28 gr_api_pal_gfx3.c:225 gr_api_pal_gfx4.c:48 gr_api_pal_gfx5.c:2751	
+bss	0x4765a30		none	-	not yet	gr_api_pal_eng.c:109 gr_api_pal_eng.c:110 gr_api_pal_eng.c:113 gr_api_pal_eng3.c:28 gr_api_pal_eng3.c:29 gr_api_pal_eng3.c:32 +3 more	
+code-ptr	0x27bf190		none	-	no match yet	gr_api_pal_eng.c:109 gr_api_pal_eng3.c:28 gr_api_pal_gfx3.c:225 gr_api_pal_gfx4.c:48 gr_api_pal_gfx5.c:2751	
+got	0x46d3900		none	-	not yet	gr_api_pal_eng.c:110 gr_api_pal_eng3.c:29 gr_api_pal_gfx3.c:226 gr_api_pal_gfx4.c:49 gr_api_pal_gfx5.c:2752	
+data	0x4383000		none	-	not yet	gr_api_pal_eng.c:110 gr_api_pal_eng3.c:29 gr_api_pal_gfx3.c:80 gr_api_pal_gfx3.c:226 gr_api_pal_gfx4.c:49 gr_api_pal_gfx5.c:1637 +15 more	
+fn	0x343cf20	0x2ec2530	high	byte-verified	PLT stub of the same import	gr_api_pal_eng.c:111 gr_api_pal_eng3.c:30 gr_api_pal_gfx3.c:81 gr_api_pal_gfx3.c:227 gr_api_pal_gfx3.c:244 gr_api_pal_gfx4.c:50 +1 more	__cxa_guard_release
+fn	0x343da20	0x2ec2570	high	byte-verified	PLT stub of the same import	gr_api_pal_eng.c:113 gr_api_pal_eng2.c:72 gr_api_pal_eng3.c:32 gr_api_pal_gfx.c:393 gr_api_pal_gfx2.c:539 gr_api_pal_gfx3.c:229 +2 more	_ZN2nn2os11GetTlsValueENS0_7TlsSlotE
+fn	0xb52c80		none	-	no match yet	gr_api_pal_eng.c:203	
+fn	0xb51cd4	0x15c8b8	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.19	gr_api_pal_eng.c:217 gr_api_pal_eng.c:279	
+fn	0xb52430	0x165cb0	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.19	gr_api_pal_eng.c:225 gr_api_pal_eng.c:275	
+fn	0xb52644	0x165e74	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.22	gr_api_pal_eng.c:236 gr_api_pal_eng.c:276	
+fn	0xb52858	0x1661fc	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.22	gr_api_pal_eng.c:257 gr_api_pal_eng.c:278	
+fn	0xb51b1c		none	-	no match yet	gr_api_pal_eng.c:258	
+fn	0xb52a6c	0x1663c0	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.19	gr_api_pal_eng.c:270 gr_api_pal_eng.c:280	
+fn	0xb50264		none	-	no match yet	gr_api_pal_eng.c:295 gr_api_pal_eng.c:296 gr_api_pal_eng.c:614	
+fn	0xb59b80		none	-	no match yet	gr_api_pal_eng.c:298	
+fn	0xb53d38		none	-	no match yet	gr_api_pal_eng.c:307 gr_api_pal_eng.c:588	
+fn	0xb504ec		none	-	no match yet	gr_api_pal_eng.c:312	
+fn	0xb50980	0x163fa0	high	call-graph	auto nvn; mnemonic 3-gram sim 0.31	gr_api_pal_eng.c:317 gr_api_pal_eng.c:597 gr_api_pal_eng.c:658 gr_api_pal_eng.c:861	
+fn	0xb50d00	0x163cd0	medium	call-graph	auto nvnset; mnemonic 3-gram sim 0.29	gr_api_pal_eng.c:317 gr_api_pal_eng.c:597 gr_api_pal_eng.c:658 gr_api_pal_eng.c:861	
+fn	0xb5030c		none	-	no match yet	gr_api_pal_eng.c:322	
+fn	0xb51134		none	-	no match yet	gr_api_pal_eng.c:323 gr_api_pal_eng.c:664	
+fn	0xb56860	0x166038	low	guessed	auto str+nvn+imm; mnemonic 3-gram sim 0.06	gr_api_pal_eng.c:324 gr_api_pal_eng.c:665	
+fn	0xb515a4	0x1632b0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.48	gr_api_pal_eng.c:325	
+fn	0xb50644		none	-	no match yet	gr_api_pal_eng.c:326	
+fn	0xb578d0	0x167b98	high	byte-verified	byte-verified: shrink-wrapped entry (LDRB W8,[X3]; CBZ before PACIBSP at 0x167ba0), same as S1 b578e8	gr_api_pal_eng.c:330	auto matcher had 0x167ba0 (mid-function)
+fn	0xb507dc		none	-	no match yet	gr_api_pal_eng.c:332	
+fn	0xb51920	0x1633e4	medium	call-graph	auto nvn; mnemonic 3-gram sim 0.19	gr_api_pal_eng.c:333	
+fn	0xb516a0	0x181460	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.38	gr_api_pal_eng.c:339	
+fn	0xb52e20	0x1642b0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.46	gr_api_pal_eng.c:342	
+fn	0xb51ef8	0x165500	high	byte-verified	disasm matches (same field offsets, same B: NVN slots, same tail calls)	gr_api_pal_eng.c:343 gr_api_pal_eng.c:387	draw record + ctx offsets unchanged (d+0x58..0xd0, ctx+0x28/0x2d8/0x2e0/0x2e8/0x2f0/0x2f8/0x378); the resolver call changed: S2 calls res(r, 0) instead of res(*(*(r+0x70)+0x110), r+0x30) - see 0xbcbbb0
+fn	0xb53b6c		none	-	no match yet	gr_api_pal_eng.c:345	
+fn	0xb503fc		none	-	no match yet	gr_api_pal_eng.c:351	
+fn	0xb59d54	0x2ade554	high	byte-verified	disasm identical leaf (B:DrawTransformFeedback, ctx+0x310)	gr_api_pal_eng.c:375	unchanged; S2 entry is a leaf with no PACIBSP
+fn	0xb56adc	0x165b74	low	guessed	auto callgraph; mnemonic 3-gram sim 0.18	gr_api_pal_eng.c:410 gr_api_pal_eng.c:415 gr_api_pal_eng.c:424 gr_api_pal_eng.c:444 gr_api_pal_eng.c:446 gr_api_pal_eng.c:455 +1 more	
+fn	0xbcc070		none	-	no match yet	gr_api_pal_eng.c:414 gr_api_pal_eng2.c:242 gr_api_pal_eng2.c:243 gr_api_pal_gfx2.c:503 gr_api_pal_gfx2.c:504	
+fn	0xb59b6c		none	-	no match yet	gr_api_pal_eng.c:491	
+fn	0xb60ca8		none	-	no match yet	gr_api_pal_eng.c:548	
+fn	0xb60b48		none	-	no match yet	gr_api_pal_eng.c:562	
+fn	0xb60930		none	-	no match yet	gr_api_pal_eng.c:617	
+fn	0xb60fc4		none	-	no match yet	gr_api_pal_eng.c:619	
+fn	0xb4fa44		none	-	no match yet	gr_api_pal_eng.c:640	
+fn	0xb53694	0x635a0	low	guessed	auto callgraph; mnemonic 3-gram sim 0.04	gr_api_pal_eng.c:697	
+fn	0x343ce90		none	-	PLT stub of the same import	gr_api_pal_eng.c:703 gr_api_pal_eng.c:757 gr_api_pal_eng3.c:113 gr_api_pal_gfx5.c:2807	_ZNKSt3__120__vector_base_commonILb1EE20__throw_length_errorEv
+fn	0xb54884	0x14ddfc	low	guessed	auto callgraph; mnemonic 3-gram sim 0.03	gr_api_pal_eng.c:720 gr_api_pal_eng.c:840	
+fn	0x343e5c0	0x2ec25a0	high	byte-verified	PLT stub of the same import	gr_api_pal_eng.c:729 gr_api_pal_eng2.c:39 gr_api_pal_eng2.c:43 gr_api_pal_gfx2.c:598 gr_api_pal_gfx3.c:218 gr_api_pal_gfx4.c:37	_ZN2nn4diag6detail9AbortImplEPKcS3_S3_iS3_z
+rodata	0x3b62fd2		none	-	not yet	gr_api_pal_eng.c:730 gr_api_pal_eng2.c:40 gr_api_pal_gfx2.c:598 gr_api_pal_gfx3.c:218 gr_api_pal_gfx4.c:37	
+rodata	0x3b4f8a8		none	-	not yet	gr_api_pal_eng.c:730 gr_api_pal_eng2.c:40 gr_api_pal_gfx2.c:598 gr_api_pal_gfx3.c:218 gr_api_pal_gfx4.c:37	
+rodata	0x3af6f55		none	-	not yet	gr_api_pal_eng.c:730 gr_api_pal_eng2.c:40 gr_api_pal_eng2.c:44 gr_api_pal_gfx2.c:598 gr_api_pal_gfx3.c:218 gr_api_pal_gfx4.c:37	
+rodata	0x3b3adda		none	-	not yet	gr_api_pal_eng.c:730 gr_api_pal_eng2.c:40 gr_api_pal_gfx2.c:598 gr_api_pal_gfx3.c:218 gr_api_pal_gfx4.c:37	
+fn	0xb546f8	0x2adbb00	low	guessed	auto callgraph; mnemonic 3-gram sim 0.18	gr_api_pal_eng.c:782 gr_api_pal_eng.c:851	
+fn	0xb4e600		none	-	no match yet	gr_api_pal_eng.c:789 gr_api_pal_eng2.c:61 gr_api_pal_eng3.c:62 gr_api_pal_gfx.c:295 gr_api_pal_gfx4.c:58 gr_api_pal_gfx5.c:2761	
+fn	0xb48fe8		none	-	no match yet	gr_api_pal_eng.c:790 gr_api_pal_eng2.c:62 gr_api_pal_eng2.c:67 gr_api_pal_eng3.c:63 gr_api_pal_gfx.c:296 gr_api_pal_gfx.c:412 +3 more	
+fn	0xb4e5a0		none	-	no match yet	gr_api_pal_eng.c:795 gr_api_pal_eng2.c:412 gr_api_pal_eng2.c:420 gr_api_pal_gfx.c:322 gr_api_pal_gfx.c:408 gr_api_pal_gfx2.c:583 +2 more	
+fn	0x2652a30		none	-	no match yet	gr_api_pal_eng.c:797 gr_api_pal_gfx.c:324	
+fn	0xb4e70c		none	-	no match yet	gr_api_pal_eng.c:799 gr_api_pal_eng2.c:415 gr_api_pal_eng2.c:426 gr_api_pal_gfx.c:326 gr_api_pal_gfx.c:414 gr_api_pal_gfx2.c:586 +2 more	
+code-ptr	0x2652b50		none	-	mid-function address (in main+2652a30 +0x120): needs manual alignment	gr_api_pal_eng.c:859	
+fn	0x343d400	0x2ec2690	high	byte-verified	PLT stub of the same import	gr_api_pal_eng.c:887 gr_api_pal_eng.c:892	_ZNSt3__112__next_primeEm
+fn	0xb59230		none	-	no match yet	gr_api_pal_eng.c:889 gr_api_pal_eng.c:895	
+fn	0x343cf90	0x2ec25b0	high	byte-verified	PLT stub of the same import	gr_api_pal_eng2.c:35 gr_api_pal_eng3.c:278 gr_api_pal_gfx3.c:210 gr_api_pal_gfx3.c:319 gr_api_pal_gfx4.c:432	_ZN2nn4diag6detail9AbortImplEPKcS3_S3_i
+rodata	0x3afe5ff		none	-	not yet	gr_api_pal_eng2.c:36 gr_api_pal_eng3.c:278 gr_api_pal_gfx3.c:210 gr_api_pal_gfx3.c:319	
+rodata	0x3b9a4a6		none	-	not yet	gr_api_pal_eng2.c:36 gr_api_pal_eng3.c:278 gr_api_pal_gfx3.c:210 gr_api_pal_gfx3.c:319	
+rodata	0x3b651f4		none	-	not yet	gr_api_pal_eng2.c:36 gr_api_pal_eng3.c:278 gr_api_pal_gfx3.c:210 gr_api_pal_gfx3.c:319	
+rodata	0x3ba57aa		none	-	not yet	gr_api_pal_eng2.c:44	
+rodata	0x3b62fb7		none	-	not yet	gr_api_pal_eng2.c:44	
+rodata	0x3ba57b5		none	-	not yet	gr_api_pal_eng2.c:44	
+table-slot-B	0x475ce48	0x3b097b8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:50 gr_api_pal_eng2.c:122 gr_api_pal_eng3.c:279 gr_api_pal_gfx3.c:193	nvnBufferMap; table B; S1 uses 67, S2 uses 20
+fn	0xb4e564		none	-	no match yet	gr_api_pal_eng2.c:67 gr_api_pal_gfx.c:412 gr_api_pal_gfx2.c:578	
+fn	0xf53840		none	-	no match yet	gr_api_pal_eng2.c:72 gr_api_pal_gfx.c:393 gr_api_pal_gfx2.c:539	
+fn	0xd02ad4	0x92a13c	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.58	gr_api_pal_eng2.c:89	
+table-slot-B	0x475cac8	0x3b09348	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:125 gr_api_pal_eng2.c:127 gr_api_pal_gfx3.c:193	nvnDeviceGetTimestampInNanoseconds; table B; S1 uses 2, S2 uses 2
+table-slot-B	0x475dab8	0x3b0a848	high	byte-verified	bootstrap: nvnDeviceInitialize stored outside the proc filler; S2 palf_device_initialize-equivalent 0x4d6eac loads [0x3b0a848] identically	gr_api_pal_eng2.c:136	nvnDeviceGetProcAddress: S1 0x475dab0 -> S2 0x3b0a840 (adjacent, same pattern)
+fn	0xbcb5d8	0x4d6ea0	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_eng2.c:141	
+table-slot-B	0x475ca10	0x3b09270	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:143	nvnDeviceBuilderSetDefaults; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475ca18	0x3b09278	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:144	nvnDeviceBuilderSetFlags; table B; S1 uses 1, S2 uses 1
+fn	0xbcb5e4	0x4d6eac	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.44	gr_api_pal_eng2.c:145	
+fn	0xbcb610	0x4d6edc	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_eng2.c:146	
+fn	0xbcb644	0x4d6f18	low	guessed	auto callgraph; mnemonic 3-gram sim 0.04	gr_api_pal_eng2.c:147	
+table-slot-B	0x475ca88	0x3b092e8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:154 gr_api_pal_gfx2.c:46	nvnDeviceSetWindowOriginMode; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475ca90	0x3b092f0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:155 gr_api_pal_gfx2.c:46	nvnDeviceSetDepthMode; table B; S1 uses 1, S2 uses 1
+rodata	0x3bab620		none	-	not yet	gr_api_pal_eng2.c:156 gr_api_pal_gfx2.c:488	
+table-slot-B	0x475ca98	0x3b092f8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:157 gr_api_pal_gfx2.c:46	nvnDeviceRegisterFastClearColor; table B; S1 uses 1, S2 uses 1
+fn	0xbcb6d8	0x15ba1e0	low	guessed	auto callgraph; mnemonic 3-gram sim 0.0	gr_api_pal_eng2.c:158 gr_api_pal_gfx2.c:490	
+table-slot-B	0x475cbf8	0x3b094a0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:170 gr_api_pal_gfx2.c:47	nvnWindowBuilderSetDefaults; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cbf0	0x3b09498	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:171 gr_api_pal_gfx2.c:47	nvnWindowBuilderSetDevice; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cc00	0x3b094a8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:172 gr_api_pal_gfx2.c:47	nvnWindowBuilderSetNativeWindow; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cc08	0x3b094b0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:173 gr_api_pal_gfx2.c:48	nvnWindowBuilderSetTextures; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cc50	0x3b09528	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:174 gr_api_pal_gfx2.c:48	nvnWindowInitialize; table B; S1 uses 1, S2 uses 1
+fn	0xbccf8c	0x4d8210	low	guessed	auto callgraph; mnemonic 3-gram sim 0.18	gr_api_pal_eng2.c:175 gr_api_pal_gfx2.c:560	
+table-slot-B	0x475d9b0	0x3b0a3d8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:185 gr_api_pal_gfx2.c:49	nvnSyncInitialize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cbb8	0x3b09460	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:198 gr_api_pal_gfx.c:48	nvnQueueInitialize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cb28	0x3b093b8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:209 gr_api_pal_gfx.c:38	nvnQueueBuilderSetDefaults; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cb20	0x3b093b0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:210 gr_api_pal_gfx.c:39	nvnQueueBuilderSetDevice; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cb30	0x3b093c0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:211 gr_api_pal_gfx.c:40	nvnQueueBuilderSetFlags; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cb38	0x3b093c8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:212 gr_api_pal_gfx.c:41	nvnQueueBuilderSetCommandMemorySize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cb40	0x3b093d0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:213 gr_api_pal_gfx.c:42	nvnQueueBuilderSetComputeMemorySize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cb48	0x3b093d8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:214 gr_api_pal_gfx.c:43	nvnQueueBuilderSetControlMemorySize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cb68	0x3b09400	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:215 gr_api_pal_gfx.c:44	nvnQueueBuilderSetQueuePriority; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cb60	0x3b093f8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:216 gr_api_pal_gfx.c:45	nvnQueueBuilderSetCommandFlushThreshold; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cb50	0x3b093e8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:217 gr_api_pal_gfx.c:46	nvnQueueBuilderGetQueueMemorySize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cb58	0x3b093f0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:221 gr_api_pal_gfx.c:47	nvnQueueBuilderSetQueueMemory; table B; S1 uses 1, S2 uses 1
+fn	0xbcd600	0x4d7e40	medium	call-graph	auto nvn; mnemonic 3-gram sim 0.18	gr_api_pal_eng2.c:223 gr_api_pal_gfx.c:437	
+fn	0xbcd574		none	-	no match yet	gr_api_pal_eng2.c:226 gr_api_pal_eng2.c:231 gr_api_pal_gfx.c:410 gr_api_pal_gfx.c:439 gr_api_pal_gfx.c:444	
+fn	0xbcd6e0		none	-	no match yet	gr_api_pal_eng2.c:228 gr_api_pal_gfx.c:441	
+fn	0xbdf7a4	0x2adc848	high	call-graph	auto nvn; mnemonic 3-gram sim 0.4	gr_api_pal_eng2.c:230 gr_api_pal_gfx.c:443	
+fn	0xbcc4e8	0x149944	low	guessed	auto callgraph; mnemonic 3-gram sim 0.11	gr_api_pal_eng2.c:244 gr_api_pal_gfx2.c:506	
+fn	0xbcc09c		none	-	no match yet	gr_api_pal_eng2.c:245 gr_api_pal_eng2.c:255 gr_api_pal_gfx2.c:507 gr_api_pal_gfx2.c:518	
+table-slot-B	0x475cc68	0x3b09540	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:251 gr_api_pal_gfx2.c:47 gr_api_pal_gfx5.c:1184	nvnWindowAcquireTexture; table B; S1 uses 2, S2 uses 2
+fn	0xbcc08c		none	-	no match yet	gr_api_pal_eng2.c:257 gr_api_pal_gfx2.c:520	
+fn	0xbcc080		none	-	no match yet	gr_api_pal_eng2.c:258 gr_api_pal_gfx2.c:521	
+fn	0xbcc17c		none	-	no match yet	gr_api_pal_eng2.c:263 gr_api_pal_gfx2.c:527	
+table-slot-B	0x475cc80	0x3b09558	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:267 gr_api_pal_gfx2.c:47 gr_api_pal_gfx5.c:2330	nvnWindowSetPresentInterval; table B; S1 uses 2, S2 uses 2
+got	0x46e0e08		none	-	not yet	gr_api_pal_eng2.c:317	
+got	0x46e0e10		none	-	not yet	gr_api_pal_eng2.c:317 gr_api_pal_eng2.c:320	
+got	0x46e0e18		none	-	not yet	gr_api_pal_eng2.c:317	
+got	0x46e0e20		none	-	not yet	gr_api_pal_eng2.c:317	
+code-ptr	0x2abeb70		none	-	mid-function address (in main+2abeb1c +0x54): needs manual alignment	gr_api_pal_eng2.c:340	
+code-ptr	0x2abec34		none	-	mid-function address (in main+2abeb1c +0x118): needs manual alignment	gr_api_pal_eng2.c:340	
+code-ptr	0x2abec38		none	-	mid-function address (in main+2abeb1c +0x11c): needs manual alignment	gr_api_pal_eng2.c:340	
+code-ptr	0x2abec4c		none	-	mid-function address (in main+2abeb1c +0x130): needs manual alignment	gr_api_pal_eng2.c:340	
+table-slot-A	0x46ff8a8	0x3a966a0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_eng2.c:363 gr_api_pal_gfx2.c:42	nvnProgramFinalize; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ff928	0x3a96720	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_eng2.c:366 gr_api_pal_gfx2.c:26	nvnMemoryPoolFinalize; table A; S1 uses 2, S2 uses 2
+fn	0x27b4b70	0xbd2fd0	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.41	gr_api_pal_eng2.c:366 gr_api_pal_eng2.c:367 gr_api_pal_eng2.c:369 gr_api_pal_gfx2.c:473 gr_api_pal_gfx2.c:474 gr_api_pal_gfx2.c:476	
+got	0x46db018		none	-	not yet	gr_api_pal_eng2.c:376 gr_api_pal_gfx2.c:567	
+fn	0x264c0e4	0x2ad84e0	low	guessed	auto callgraph; mnemonic 3-gram sim 0.12	gr_api_pal_eng2.c:378 gr_api_pal_gfx2.c:569	
+table-slot-B	0x475ca30	0x3b09290	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:379 gr_api_pal_gfx2.c:46	nvnDeviceFinalize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cc58	0x3b09530	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:382 gr_api_pal_gfx2.c:48	nvnWindowFinalize; table B; S1 uses 1, S2 uses 1
+fn	0x264c794	0x2adeed0	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_eng2.c:384 gr_api_pal_gfx2.c:572	
+data	0x44dacb0		none	-	not yet	gr_api_pal_eng2.c:390 gr_api_pal_gfx4.c:449 gr_api_pal_gfx4.c:477	
+table-slot-B	0x475cd38	0x3b096a8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:392 gr_api_pal_gfx4.c:478	nvnMemoryPoolFinalize; table B; S1 uses 1, S2 uses 2
+data	0x44dae00		none	-	not yet	gr_api_pal_eng2.c:395 gr_api_pal_gfx4.c:439 gr_api_pal_gfx4.c:481	
+fn	0x264c974		none	-	no match yet	gr_api_pal_eng2.c:397 gr_api_pal_gfx4.c:482	
+table-slot-B	0x475cdc8	0x3b09738	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:400	nvnSamplerPoolFinalize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cd88	0x3b096f8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:401	nvnTexturePoolFinalize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d220	0x3b09b90	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:405	nvnSamplerFinalize; table B; S1 uses 1, S2 uses 1
+fn	0x12ea610	0x2addf3c	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.58	gr_api_pal_eng2.c:407 gr_api_pal_gfx3.c:281 gr_api_pal_gfx4.c:350	
+table-slot-B	0x475d9b8	0x3b0a3e0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:413 gr_api_pal_gfx2.c:49	nvnSyncFinalize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475da20	0x3b0a448	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng2.c:421 gr_api_pal_gfx2.c:49	nvnEventFinalize; table B; S1 uses 1, S2 uses 1
+fn	0x15879bc		none	-	no match yet	gr_api_pal_eng2.c:422 gr_api_pal_gfx2.c:593 gr_api_pal_gfx3.c:428	
+table-slot-B	0x475d438	0x3b09db8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:147	nvnPolygonStateGetCullFace; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d440	0x3b09dc0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:148	nvnPolygonStateGetFrontFace; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d448	0x3b09dc8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:149	nvnPolygonStateGetPolygonMode; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d450	0x3b09dd0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:150	nvnPolygonStateGetPolygonOffsetEnables; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d410	0x3b09d90	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:152	nvnPolygonStateSetDefaults; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d418	0x3b09d98	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:154	nvnPolygonStateSetCullFace; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d420	0x3b09da0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:155	nvnPolygonStateSetFrontFace; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d428	0x3b09da8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:156	nvnPolygonStateSetPolygonMode; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d430	0x3b09db0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:157	nvnPolygonStateSetPolygonOffsetEnables; table B; S1 uses 1, S2 uses 1
+code-ptr	0xb552f4		none	-	no match yet	gr_api_pal_eng3.c:159	
+code-ptr	0xb58184		none	-	no match yet	gr_api_pal_eng3.c:159	
+table-slot-B	0x475d380	0x3b09cf0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:166	nvnMultisampleStateGetMultisampleEnable; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d390	0x3b09d00	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:167	nvnMultisampleStateGetAlphaToCoverageEnable; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d398	0x3b09d08	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:168	nvnMultisampleStateGetAlphaToCoverageDither; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d388	0x3b09cf8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:169	nvnMultisampleStateGetSamples; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d3a8	0x3b09d18	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:170	nvnMultisampleStateGetRasterSamples; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d3b8	0x3b09d28	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:171	nvnMultisampleStateGetCoverageModulationMode; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d3c8	0x3b09d48	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:172	nvnMultisampleStateGetCoverageToColorEnable; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d3d8	0x3b09d58	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:173	nvnMultisampleStateGetCoverageToColorOutput; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d358	0x3b09cc8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:175	nvnMultisampleStateSetDefaults; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d360	0x3b09cd0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:177	nvnMultisampleStateSetMultisampleEnable; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d370	0x3b09ce0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:178	nvnMultisampleStateSetAlphaToCoverageEnable; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d378	0x3b09ce8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:179	nvnMultisampleStateSetAlphaToCoverageDither; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d368	0x3b09cd8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:180	nvnMultisampleStateSetSamples; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d3a0	0x3b09d10	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:181	nvnMultisampleStateSetRasterSamples; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d3b0	0x3b09d20	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:182	nvnMultisampleStateSetCoverageModulationMode; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d3c0	0x3b09d40	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:183	nvnMultisampleStateSetCoverageToColorEnable; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d3d0	0x3b09d50	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:184	nvnMultisampleStateSetCoverageToColorOutput; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d3e0	0x3b09d60	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:185	nvnMultisampleStateSetSampleLocationsEnable; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d3f8	0x3b09d78	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:186	nvnMultisampleStateSetSampleLocationsGridEnable; table B; S1 uses 1, S2 uses 1
+code-ptr	0xb577d4		none	-	no match yet	gr_api_pal_eng3.c:188	
+code-ptr	0xb57a1c		none	-	no match yet	gr_api_pal_eng3.c:188	
+table-slot-B	0x475d328	0x3b09c98	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:193	nvnColorStateGetBlendEnable; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d338	0x3b09ca8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:194	nvnColorStateGetAlphaTest; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d330	0x3b09ca0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:195	nvnColorStateGetLogicOp; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d308	0x3b09c78	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:197	nvnColorStateSetDefaults; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d310	0x3b09c80	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:199	nvnColorStateSetBlendEnable; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d318	0x3b09c88	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:200	nvnColorStateSetLogicOp; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d320	0x3b09c90	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:201	nvnColorStateSetAlphaTest; table B; S1 uses 1, S2 uses 1
+code-ptr	0xb56764		none	-	no match yet	gr_api_pal_eng3.c:203	
+code-ptr	0xb57dd0		none	-	no match yet	gr_api_pal_eng3.c:203	
+table-slot-B	0x475d490	0x3b09e10	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:209	nvnDepthStencilStateGetDepthTestEnable; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d498	0x3b09e18	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:210	nvnDepthStencilStateGetDepthWriteEnable; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d4a0	0x3b09e20	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:211	nvnDepthStencilStateGetDepthFunc; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d4a8	0x3b09e28	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:212	nvnDepthStencilStateGetStencilTestEnable; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d4b0	0x3b09e30	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:213 gr_api_pal_eng3.c:214	nvnDepthStencilStateGetStencilFunc; table B; S1 uses 1, S2 uses 2
+table-slot-B	0x475d4b8	0x3b09e38	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:217	nvnDepthStencilStateGetStencilOp; table B; S1 uses 2, S2 uses 1
+table-slot-B	0x475d458	0x3b09dd8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:223	nvnDepthStencilStateSetDefaults; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d460	0x3b09de0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:225	nvnDepthStencilStateSetDepthTestEnable; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d468	0x3b09de8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:226	nvnDepthStencilStateSetDepthWriteEnable; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d470	0x3b09df0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:227	nvnDepthStencilStateSetDepthFunc; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d478	0x3b09df8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:228	nvnDepthStencilStateSetStencilTestEnable; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d480	0x3b09e00	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:229	nvnDepthStencilStateSetStencilFunc; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d488	0x3b09e08	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:230	nvnDepthStencilStateSetStencilOp; table B; S1 uses 1, S2 uses 1
+code-ptr	0xb59688		none	-	no match yet	gr_api_pal_eng3.c:234	
+table-slot-B	0x475d350	0x3b09cc0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:241	nvnChannelMaskStateGetChannelMask; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d340	0x3b09cb0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:246	nvnChannelMaskStateSetDefaults; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d348	0x3b09cb8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_eng3.c:249	nvnChannelMaskStateSetChannelMask; table B; S1 uses 1, S2 uses 1
+code-ptr	0xb59c58		none	-	no match yet	gr_api_pal_eng3.c:251	
+code-ptr	0xb59ea4		none	-	no match yet	gr_api_pal_eng3.c:251	
+code-ptr	0x2abed5c		none	-	mid-function address (in main+2abed08 +0x54): needs manual alignment	gr_api_pal_eng3.c:273	
+code-ptr	0x2abeedc		none	-	mid-function address (in main+2abed08 +0x1d4): needs manual alignment	gr_api_pal_eng3.c:273	
+code-ptr	0x2abeee0		none	-	mid-function address (in main+2abed08 +0x1d8): needs manual alignment	gr_api_pal_eng3.c:273	
+code-ptr	0x2abeef4		none	-	mid-function address (in main+2abed08 +0x1ec): needs manual alignment	gr_api_pal_eng3.c:273	
+table-slot-A	0x46ffc80	0x3a96a78	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:16	nvnTextureGetTarget; table A; S1 uses 3, S2 uses 3
+table-slot-A	0x46ffbd8	0x3a969d0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:17 gr_api_pal_gfx2.c:34	nvnTextureViewSetDefaults; table A; S1 uses 5, S2 uses 4
+table-slot-A	0x46ffbe0	0x3a969d8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:18 gr_api_pal_gfx2.c:34	nvnTextureViewSetLevels; table A; S1 uses 5, S2 uses 5
+table-slot-A	0x4700418	0x3a97298	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:19	nvnCommandBufferCopyTextureToTexture; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46fff10	0x3a96d08	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:20	nvnColorStateSetAlphaTest; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x47003d0	0x3a97248	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:21	nvnCommandBufferSetAlphaRef; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x4700478	0x3a97320	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:22	nvnCommandBufferSetRenderTargets; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x46ffc10	0x3a96a08	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:23	nvnTextureViewGetLevels; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffc38	0x3a96a30	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:24	nvnTextureViewGetTarget; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffc18	0x3a96a10	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:25	nvnTextureViewGetLayers; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffc88	0x3a96a80	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:26	nvnTextureGetWidth; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffc90	0x3a96a88	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:27	nvnTextureGetHeight; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffc98	0x3a96a90	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:28	nvnTextureGetDepth; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700430	0x3a972b8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:29	nvnCommandBufferClearTexture; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700330	0x3a971a8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:30	nvnCommandBufferSetScissor; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700300	0x3a97178	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:31	nvnCommandBufferClearDepthStencil; table A; S1 uses 1, S2 uses 0; NOT CALLED through this table in S2 (the S2 code path changed)
+table-slot-A	0x4700490	0x3a97338	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:32	nvnCommandBufferDownsample; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47004b0	0x3a97358	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:33	nvnCommandBufferBarrier; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x47003c0	0x3a97238	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx.c:34	nvnCommandBufferSetLineWidth; table A; S1 uses 1, S2 uses 1
+table-slot-B	0x475cbc0	0x3b09468	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx.c:49	nvnQueueFinalize; table B; S1 uses 0, S2 uses 1
+table-slot-B	0x475cbd0	0x3b09478	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx.c:50	nvnQueueSubmitCommands; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d9c8	0x3b0a3f0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx.c:51	nvnQueueFenceSync; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cbe8	0x3b09490	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx.c:52	nvnQueuePresentTexture; table B; S1 uses 1, S2 uses 1
+fn	0x7f0bec	0x15ba888	high	byte-verified	CopyImage: TextureGetTarget x2, ViewSetDefaults/SetLevels x2, CopyTextureToTexture(flags&1); region layout (+0x18 mip u16, +0x1c/+0x20 array) identical	gr_api_pal_gfx.c:119	NVNtextureView still 16 bytes on stack; CB +0xd0
+rodata	0x3bbf000	0x2fe3000	medium	byte-verified	alpha-test compare table: ADRP+ADD in S2 0xc4be00 at the same use as S1 0x7a5d40	gr_api_pal_gfx.c:143	verify contents
+fn	0xb5b260	0x1d80	high	byte-verified	disasm identical; A:BindBlendState loop/ChannelMask/ColorState/BlendColor	gr_api_pal_gfx.c:145 gr_api_pal_gfx.c:150 gr_api_pal_gfx.c:157	cb +0xd0; blend state layout unchanged (+0 array, +0x25 count, +8 color, +0xc chmask, +0x10 blend color)
+fn	0x7f1150	0x1e38	high	byte-verified	disasm identical; A:BindUniformBuffer (slot GOT 0x39c9450)	gr_api_pal_gfx.c:166 gr_api_pal_gfx.c:172	cb +0xd0; hot copy placed at start of text
+fn	0x7a5a40	0xc4bb18	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.44	gr_api_pal_gfx.c:174	
+fn	0x343db20	0x2ec4340	medium	byte-verified	PLT: S2 still imports _ZN2nn6detail21UnexpectedDefaultImplEPKcS2_i at 0x2ec4340, but nn::gfx now calls _ZN2nn6detail21UnexpectedDefaultImplEv (0x2ec28e0)	gr_api_pal_gfx.c:222 gr_api_pal_gfx2.c:54	either aborts; argument strings optional
+rodata	0x3b886bc		none	-	S1 UnexpectedDefaultImpl(file,func,line) string; S2 nn::gfx calls nn::detail::UnexpectedDefaultImpl() with NO arguments (PLT 0x2ec28e0); the string is not referenced	gr_api_pal_gfx.c:222 gr_api_pal_gfx2.c:54	gr calls with args: in S2 use the no-arg import
+table-slot-A	0x46ff920	0x3a96718	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:21	nvnMemoryPoolSetDebugLabel; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffa28	0x3a96820	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:21	nvnBufferSetDebugLabel; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffe18	0x3a96c10	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:21	nvnSamplerSetDebugLabel; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ff638	0x3a96320	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:22 gr_api_pal_gfx3.c:22	nvnDeviceGetInteger; table A; S1 uses 4, S2 uses 5
+table-slot-A	0x46ff9f0	0x3a967e8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:23	nvnBufferBuilderSetDefaults; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ff9e8	0x3a967e0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:23	nvnBufferBuilderSetDevice; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ff9f8	0x3a967f0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:23	nvnBufferBuilderSetStorage; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffa20	0x3a96818	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:23	nvnBufferInitialize; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ff960	0x3a96758	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:23	nvnMemoryPoolGetFlags; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffa30	0x3a96828	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:24	nvnBufferFinalize; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffa38	0x3a96830	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:24	nvnBufferMap; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffa48	0x3a96840	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:24	nvnBufferFlushMappedRange; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffa50	0x3a96848	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:24	nvnBufferInvalidateMappedRange; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffa40	0x3a96838	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:24	nvnBufferGetAddress; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ff930	0x3a96728	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:25	nvnMemoryPoolMap; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ff8e0	0x3a966d8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:25 gr_api_pal_gfx3.c:23	nvnMemoryPoolBuilderSetDefaults; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x46ff8f0	0x3a966e8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:25 gr_api_pal_gfx3.c:23	nvnMemoryPoolBuilderSetFlags; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x46ff8e8	0x3a966e0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:25 gr_api_pal_gfx3.c:23	nvnMemoryPoolBuilderSetStorage; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x46ff8d8	0x3a966d0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:25 gr_api_pal_gfx3.c:23	nvnMemoryPoolBuilderSetDevice; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x46ff918	0x3a96710	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:25 gr_api_pal_gfx3.c:23	nvnMemoryPoolInitialize; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x46ff948	0x3a96740	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:26 gr_api_pal_gfx3.c:23	nvnMemoryPoolGetBufferAddress; table A; S1 uses 3, S2 uses 2
+table-slot-A	0x46ffa80	0x3a96878	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:27	nvnTextureBuilderSetDefaults; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffa98	0x3a96890	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:27	nvnTextureBuilderSetWidth; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffaa0	0x3a96898	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:27	nvnTextureBuilderSetHeight; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffaa8	0x3a968a0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:27	nvnTextureBuilderSetDepth; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffac8	0x3a968c0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:27	nvnTextureBuilderSetLevels; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffad8	0x3a968d0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:27	nvnTextureBuilderSetSamples; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffa90	0x3a96888	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:28	nvnTextureBuilderSetTarget; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffad0	0x3a968c8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:28	nvnTextureBuilderSetFormat; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffb20	0x3a96918	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:28	nvnTextureBuilderSetStride; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffa88	0x3a96880	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:28	nvnTextureBuilderSetFlags; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffb18	0x3a96910	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:28	nvnTextureBuilderSetPackagedTextureLayout; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffa78	0x3a96870	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:28	nvnTextureBuilderSetDevice; table A; S1 uses 3, S2 uses 1
+table-slot-A	0x46ffaf8	0x3a968f0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:29	nvnTextureBuilderGetStorageAlignment; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x46ffaf0	0x3a968e8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:29	nvnTextureBuilderGetStorageSize; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffb08	0x3a96900	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:29	nvnTextureBuilderSetStorage; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffc48	0x3a96a40	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:29	nvnTextureInitialize; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffc58	0x3a96a50	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:29	nvnTextureFinalize; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffce0	0x3a96ad8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:30	nvnTextureWriteTexels; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffd00	0x3a96af8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:30	nvnTextureFlushTexels; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffd48	0x3a96b40	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:31	nvnSamplerBuilderSetDefaults; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffd50	0x3a96b48	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:31	nvnSamplerBuilderSetMinMagFilter; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffd58	0x3a96b50	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:31	nvnSamplerBuilderSetWrapMode; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffd60	0x3a96b58	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:31	nvnSamplerBuilderSetLodClamp; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffd68	0x3a96b60	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:31	nvnSamplerBuilderSetLodBias; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffd70	0x3a96b68	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:31	nvnSamplerBuilderSetCompare; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffd78	0x3a96b70	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:32	nvnSamplerBuilderSetBorderColor; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffd90	0x3a96b88	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:32	nvnSamplerBuilderSetMaxAnisotropy; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffd98	0x3a96b90	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:32	nvnSamplerBuilderSetReductionFilter; table A; S1 uses 2, S2 uses 1
+table-slot-A	0x46ffd40	0x3a96b38	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:32	nvnSamplerBuilderSetDevice; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffe08	0x3a96c00	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:32	nvnSamplerInitialize; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffe10	0x3a96c08	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:32	nvnSamplerFinalize; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47000d8	0x3a96ee0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:33	nvnVertexStreamStateSetDefaults; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47000e0	0x3a96ee8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:33	nvnVertexStreamStateSetStride; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47000e8	0x3a96ef0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:33	nvnVertexStreamStateSetDivisor; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x47000b0	0x3a96eb8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:33	nvnVertexAttribStateSetDefaults; table A; S1 uses 3, S2 uses 3
+table-slot-A	0x47000b8	0x3a96ec0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:33	nvnVertexAttribStateSetFormat; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x47000c0	0x3a96ec8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:33	nvnVertexAttribStateSetStreamIndex; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x46ffbe8	0x3a969e0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:34	nvnTextureViewSetLayers; table A; S1 uses 3, S2 uses 3
+table-slot-A	0x46ffbf0	0x3a969e8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:34	nvnTextureViewSetFormat; table A; S1 uses 2, S2 uses 2
+table-slot-A	0x46ffc08	0x3a96a00	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:34	nvnTextureViewSetTarget; table A; S1 uses 3, S2 uses 3
+table-slot-A	0x46ffbf8	0x3a969f0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:35	nvnTextureViewSetSwizzle; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffc00	0x3a969f8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:35	nvnTextureViewSetDepthStencilMode; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700000	0x3a96e08	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:36	nvnPolygonStateSetDefaults; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700008	0x3a96e10	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:36	nvnPolygonStateSetCullFace; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700010	0x3a96e18	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:36	nvnPolygonStateSetFrontFace; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700018	0x3a96e20	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:36	nvnPolygonStateSetPolygonMode; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700020	0x3a96e28	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:36	nvnPolygonStateSetPolygonOffsetEnables; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46fff48	0x3a96d40	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:37	nvnMultisampleStateSetDefaults; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46fff50	0x3a96d48	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:37	nvnMultisampleStateSetMultisampleEnable; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46fff58	0x3a96d50	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:37	nvnMultisampleStateSetSamples; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46fff60	0x3a96d58	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:37	nvnMultisampleStateSetAlphaToCoverageEnable; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffef8	0x3a96cf0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:38	nvnColorStateSetDefaults; table A; S1 uses 1, S2 uses 0; NOT CALLED through this table in S2 (the S2 code path changed)
+table-slot-A	0x46fff00	0x3a96cf8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:38	nvnColorStateSetBlendEnable; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46fff08	0x3a96d00	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:38	nvnColorStateSetLogicOp; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46fff30	0x3a96d28	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:38	nvnChannelMaskStateSetDefaults; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46fff38	0x3a96d30	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:38	nvnChannelMaskStateSetChannelMask; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffe80	0x3a96c78	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:39	nvnBlendStateSetDefaults; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffe88	0x3a96c80	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:39	nvnBlendStateSetBlendTarget; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffe90	0x3a96c88	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:39	nvnBlendStateSetBlendFunc; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ffe98	0x3a96c90	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:39	nvnBlendStateSetBlendEquation; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700048	0x3a96e50	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:40	nvnDepthStencilStateSetDefaults; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700050	0x3a96e58	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:40	nvnDepthStencilStateSetDepthTestEnable; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700058	0x3a96e60	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:40	nvnDepthStencilStateSetDepthWriteEnable; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700068	0x3a96e70	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:40	nvnDepthStencilStateSetStencilTestEnable; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700060	0x3a96e68	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:40	nvnDepthStencilStateSetDepthFunc; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700070	0x3a96e78	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:40	nvnDepthStencilStateSetStencilFunc; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x4700078	0x3a96e80	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:41	nvnDepthStencilStateSetStencilOp; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ff9a0	0x3a96798	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:42	nvnTexturePoolGetSize; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ff9e0	0x3a967d8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx2.c:42	nvnSamplerPoolGetSize; table A; S1 uses 1, S2 uses 1
+fn	0x7f0670	0x15ba2b0	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.95	gr_api_pal_gfx2.c:125	
+rodata	0x3c2e714		none	-	not yet	gr_api_pal_gfx2.c:126	
+data	0x44194a0		none	-	not yet	gr_api_pal_gfx2.c:134	
+fn	0x7f05b0	0x15ba1f0	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.8	gr_api_pal_gfx2.c:142	
+rodata	0x3c2e804		none	-	not yet	gr_api_pal_gfx2.c:161	
+rodata	0x3bbf5a0		none	-	not yet	gr_api_pal_gfx2.c:165	
+rodata	0x3c2e83c		none	-	not yet	gr_api_pal_gfx2.c:166	
+rodata	0x3c2e830		none	-	not yet	gr_api_pal_gfx2.c:168	
+fn	0x7f1978	0x15bb5f0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.49	gr_api_pal_gfx2.c:175	
+fn	0x343e5b0	0x2ec6160	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx2.c:199	_ZN2nn4util8BitArray5resetEv
+fn	0x7f1cbc	0x15bba00	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.51	gr_api_pal_gfx2.c:204	
+fn	0x7f129c	0x15bb120	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx2.c:209	
+fn	0x7f1714	0x15bb380	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.48	gr_api_pal_gfx2.c:227 gr_api_pal_gfx2.c:233 gr_api_pal_gfx2.c:269	
+fn	0x7f1240	0x15bb0c0	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.98	gr_api_pal_gfx2.c:245 gr_api_pal_gfx2.c:285	
+fn	0x7f12f8	0x15bb17c	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx2.c:246 gr_api_pal_gfx2.c:290	
+fn	0x7f16b4	0x15bb310	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.7	gr_api_pal_gfx2.c:260	
+fn	0x7f29a0	0x15bc980	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx2.c:271	
+fn	0x7f29a4	0x15bc984	low	guessed	auto str+nvn+imm; mnemonic 3-gram sim 0.0	gr_api_pal_gfx2.c:286	
+rodata	0x3c2e938		none	-	not yet	gr_api_pal_gfx2.c:287	
+fn	0x7f050c	0x15ba14c	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.3	gr_api_pal_gfx2.c:305	
+fn	0xeab560	0x3dc55c	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx2.c:308	
+fn	0x7f2758	0x15bc708	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.33	gr_api_pal_gfx2.c:311	
+fn	0xeab550	0x3dc0a0	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx2.c:313	
+fn	0xeab558	0x3dc0a8	low	guessed	auto callgraph; mnemonic 3-gram sim 0.0	gr_api_pal_gfx2.c:315	
+fn	0x7d42f0	0xc7df40	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.28	gr_api_pal_gfx2.c:316	
+fn	0xcdef7c	0x28f9f0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.44	gr_api_pal_gfx2.c:318 gr_api_pal_gfx2.c:359	
+rodata	0x3c0fef8		none	-	not yet	gr_api_pal_gfx2.c:321	
+fn	0xcdf110	0x28fa8c	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.44	gr_api_pal_gfx2.c:327	
+fn	0xcdef50	0x28f9c4	high	call-graph	auto imm3; mnemonic 3-gram sim 0.67	gr_api_pal_gfx2.c:329	
+fn	0xcdf1e0	0x28fb80	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.59	gr_api_pal_gfx2.c:331	
+got	0x46d1f00		none	-	not yet	gr_api_pal_gfx2.c:365	
+fn	0x7f1b9c	0x15bb844	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx2.c:370 gr_api_pal_gfx3.c:49 gr_api_pal_gfx3.c:56 gr_api_pal_gfx3.c:111 gr_api_pal_gfx3.c:183	
+fn	0x7f13ec	0x15bb288	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx2.c:384	
+fn	0x7f1368	0x15bb1ec	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx2.c:385	
+fn	0x7f1378	0x15bb1fc	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx2.c:386	
+fn	0x7f1348	0x15bb1cc	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx2.c:420 gr_api_pal_gfx2.c:421	
+fn	0x7f1338	0x15bb1bc	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx2.c:423	
+fn	0x7f1358	0x15bb1dc	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx2.c:429	
+fn	0x7f1308	0x15bb18c	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx2.c:443	
+fn	0x7f1328	0x15bb1ac	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx2.c:446 gr_api_pal_gfx2.c:449	
+fn	0x7f1318	0x15bb19c	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx2.c:447 gr_api_pal_gfx2.c:450	
+fn	0x264c798	0x2adeefc	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.4	gr_api_pal_gfx2.c:571	
+fn	0x343c210	0x2ec2810	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx3.c:17	memcpy
+fn	0x2b7d830	0xbd2f60	low	guessed	auto callgraph; mnemonic 3-gram sim 0.19	gr_api_pal_gfx3.c:18	
+table-slot-A	0x46ff8a0	0x3a96698	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx3.c:22	nvnProgramInitialize; table A; S1 uses 1, S2 uses 1
+table-slot-A	0x46ff8b8	0x3a966b0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx3.c:22	nvnProgramSetShaders; table A; S1 uses 2, S2 uses 1
+table-slot-A	0x46ff8c0	0x3a966b8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe3xxx, S2 0x537xxx/0x53axxx)	gr_api_pal_gfx3.c:22	nvnProgramSetShadersExt; table A; S1 uses 1, S2 uses 1
+bss	0x47006f0		none	-	not yet	gr_api_pal_gfx3.c:77	
+fn	0x343c300	0x2ec26f0	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx3.c:79	_ZN2nn2os15InitializeMutexEPNS0_9MutexTypeEbi
+got	0x46cc198		none	-	not yet	gr_api_pal_gfx3.c:80	
+fn	0x343c340	0x2ec2680	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx3.c:83	_ZN2nn2os9LockMutexEPNS0_9MutexTypeE
+fn	0x7f1b38	0x15bb7c8	low	guessed	auto callgraph; mnemonic 3-gram sim 0.0	gr_api_pal_gfx3.c:87 gr_api_pal_gfx3.c:88 gr_api_pal_gfx3.c:89 gr_api_pal_gfx3.c:99 gr_api_pal_gfx3.c:121 gr_api_pal_gfx3.c:173	
+fn	0x7f2a68	0x15bca38	high	call-graph	auto callgraph; mnemonic 3-gram sim 1.0	gr_api_pal_gfx3.c:88	
+fn	0x7f29b4	0x15bc9a4	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.44	gr_api_pal_gfx3.c:88	
+fn	0x7f2a80		none	-	no match yet	gr_api_pal_gfx3.c:104	
+fn	0x343e5a0	0x2ec2d20	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx3.c:114	_ZNSt3__112basic_stringIcNS_11char_traitsIcEENS_9allocatorIcEEE6assignEPKcm
+fn	0x177a200		none	-	no match yet	gr_api_pal_gfx3.c:172	
+fn	0x343c360	0x2ec26a0	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx3.c:180	_ZN2nn2os11UnlockMutexEPNS0_9MutexTypeE
+table-slot-B	0x475cd78	0x3b096e8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:193	nvnTexturePoolInitialize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cdb8	0x3b09728	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:193	nvnSamplerPoolInitialize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d4c0	0x3b09e40	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:194	nvnVertexAttribStateSetDefaults; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d4e8	0x3b09e68	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:194	nvnVertexStreamStateSetDefaults; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d158	0x3b09ac8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:195	nvnSamplerBuilderSetDefaults; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d150	0x3b09ac0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:195	nvnSamplerBuilderSetDevice; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d160	0x3b09ad0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:195	nvnSamplerBuilderSetMinMagFilter; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d168	0x3b09ad8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:195	nvnSamplerBuilderSetWrapMode; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d170	0x3b09ae0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:195	nvnSamplerBuilderSetLodClamp; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d178	0x3b09ae8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:195	nvnSamplerBuilderSetLodBias; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d180	0x3b09af0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:196	nvnSamplerBuilderSetCompare; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d188	0x3b09af8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:196	nvnSamplerBuilderSetBorderColor; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d1a0	0x3b09b10	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:196	nvnSamplerBuilderSetMaxAnisotropy; table B; S1 uses 0, S2 uses 1
+table-slot-B	0x475d1a8	0x3b09b18	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:196	nvnSamplerBuilderSetReductionFilter; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d1b0	0x3b09b20	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:196	nvnSamplerBuilderSetLodSnap; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d218	0x3b09b88	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:196	nvnSamplerInitialize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d0b0	0x3b09a20	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:197	nvnTextureGetLevels; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d0c0	0x3b09a30	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:197	nvnTextureGetSamples; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d090	0x3b09a00	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:197	nvnTextureGetTarget; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d0b8	0x3b09a28	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:197	nvnTextureGetFormat; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d0d0	0x3b09a40	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:197	nvnTextureGetDepthStencilMode; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d0d8	0x3b09a48	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:198 gr_api_pal_gfx4.c:26	nvnTextureGetStride; table B; S1 uses 2, S2 uses 2
+table-slot-B	0x475d0c8	0x3b09a38	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:198	nvnTextureGetSwizzle; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d088	0x3b099f8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:198	nvnTextureGetFlags; table B; S1 uses 1, S2 uses 1
+code-ptr	0xb76a3c		none	-	mid-function address (in main+b769fc +0x40): needs manual alignment	gr_api_pal_gfx3.c:236	
+code-ptr	0xb76a40		none	-	mid-function address (in main+b769fc +0x44): needs manual alignment	gr_api_pal_gfx3.c:236	
+bss	0x4759438		none	-	not yet	gr_api_pal_gfx3.c:241	
+bss	0x4759430		none	-	not yet	gr_api_pal_gfx3.c:243 gr_api_pal_gfx3.c:246	
+bss	0x4759418		none	-	not yet	gr_api_pal_gfx3.c:243	
+fn	0xb79338	0x116848	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.37	gr_api_pal_gfx3.c:258	
+fn	0xb7907c	0x1165e0	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.38	gr_api_pal_gfx3.c:258	
+fn	0x12e9970	0x794d14	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.4	gr_api_pal_gfx3.c:305 gr_api_pal_gfx4.c:348	
+fn	0xc07e98		none	-	no match yet	gr_api_pal_gfx3.c:306	
+fn	0x183a580		none	-	no match yet	gr_api_pal_gfx3.c:346	
+code-ptr	0x2aaf7ec		none	-	mid-function address (in main+2aaf7e4 +0x8): needs manual alignment	gr_api_pal_gfx3.c:357	
+code-ptr	0x2aaf814		none	-	mid-function address (in main+2aaf7e4 +0x30): needs manual alignment	gr_api_pal_gfx3.c:357	
+code-ptr	0x2aaf818		none	-	mid-function address (in main+2aaf7e4 +0x34): needs manual alignment	gr_api_pal_gfx3.c:357	
+code-ptr	0x2aaf824		none	-	mid-function address (in main+2aaf7e4 +0x40): needs manual alignment	gr_api_pal_gfx3.c:357	
+fn	0xd65f54		none	-	no match yet	gr_api_pal_gfx3.c:365	
+fn	0xb4cf3c	0x5ce30	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.51	gr_api_pal_gfx3.c:366	
+fn	0x158773c	0x8f30c8	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.14	gr_api_pal_gfx3.c:418	
+fn	0x1587930		none	-	no match yet	gr_api_pal_gfx3.c:423	
+fn	0x1587960	0x8f2f34	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.43	gr_api_pal_gfx3.c:432	
+fn	0x15beaf0	0x929a30	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.8	gr_api_pal_gfx3.c:442	
+rodata	0x3c68640		none	-	not yet	gr_api_pal_gfx3.c:444	
+fn	0xb75660		none	-	no match yet	gr_api_pal_gfx3.c:449 gr_api_pal_gfx3.c:524 gr_api_pal_gfx4.c:232	
+table-slot-B	0x475ce98	0x3b09808	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:460	nvnTextureBuilderSetFlags; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475ced8	0x3b09848	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:460	nvnTextureBuilderSetLevels; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cee0	0x3b09850	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:460 gr_api_pal_gfx4.c:24	nvnTextureBuilderSetFormat; table B; S1 uses 2, S2 uses 3
+table-slot-B	0x475cef8	0x3b09868	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:460	nvnTextureBuilderSetDepthStencilMode; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cf30	0x3b098a0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:460	nvnTextureBuilderSetStride; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cef0	0x3b09860	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:460	nvnTextureBuilderSetSwizzle; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cea0	0x3b09810	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:461 gr_api_pal_gfx4.c:24	nvnTextureBuilderSetTarget; table B; S1 uses 2, S2 uses 3
+table-slot-B	0x475cec8	0x3b09838	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:461	nvnTextureBuilderSetSize2D; table B; S1 uses 2, S2 uses 2
+table-slot-B	0x475ced0	0x3b09840	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:461	nvnTextureBuilderSetSize3D; table B; S1 uses 2, S2 uses 2
+table-slot-B	0x475cec0	0x3b09830	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:461	nvnTextureBuilderSetSize1D; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cee8	0x3b09858	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:461	nvnTextureBuilderSetSamples; table B; S1 uses 4, S2 uses 1
+table-slot-B	0x475ce90	0x3b09800	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:462 gr_api_pal_gfx4.c:24	nvnTextureBuilderSetDefaults; table B; S1 uses 3, S2 uses 4
+table-slot-B	0x475ce88	0x3b097f8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:462 gr_api_pal_gfx4.c:24	nvnTextureBuilderSetDevice; table B; S1 uses 3, S2 uses 4
+table-slot-B	0x475cf08	0x3b09878	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:462 gr_api_pal_gfx4.c:25	nvnTextureBuilderGetStorageAlignment; table B; S1 uses 2, S2 uses 2
+table-slot-B	0x475cf00	0x3b09870	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:462 gr_api_pal_gfx4.c:25	nvnTextureBuilderGetStorageSize; table B; S1 uses 3, S2 uses 3
+table-slot-B	0x475cf18	0x3b09888	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:462 gr_api_pal_gfx4.c:24	nvnTextureBuilderSetStorage; table B; S1 uses 3, S2 uses 3
+table-slot-B	0x475ce00	0x3b09770	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:463 gr_api_pal_gfx4.c:23	nvnBufferBuilderSetDefaults; table B; S1 uses 3, S2 uses 3
+table-slot-B	0x475cdf8	0x3b09768	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:463 gr_api_pal_gfx4.c:23	nvnBufferBuilderSetDevice; table B; S1 uses 3, S2 uses 3
+table-slot-B	0x475ce08	0x3b09778	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx3.c:463 gr_api_pal_gfx4.c:23	nvnBufferBuilderSetStorage; table B; S1 uses 3, S2 uses 3
+fn	0x2616170		none	-	no match yet	gr_api_pal_gfx3.c:505 gr_api_pal_gfx4.c:211	
+fn	0xc57400		none	-	no match yet	gr_api_pal_gfx3.c:520 gr_api_pal_gfx3.c:545 gr_api_pal_gfx4.c:228 gr_api_pal_gfx4.c:249	
+fn	0xc57df4	0x2adcae8	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.13	gr_api_pal_gfx3.c:521 gr_api_pal_gfx4.c:229	
+fn	0xc5833c	0x2adcbf0	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.2	gr_api_pal_gfx3.c:525 gr_api_pal_gfx4.c:233	
+fn	0x107f060	0x3535b0	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.66	gr_api_pal_gfx3.c:537 gr_api_pal_gfx4.c:241	
+fn	0x107f334	0x3533d8	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.28	gr_api_pal_gfx3.c:546 gr_api_pal_gfx4.c:250	
+fn	0x107f914	0x3537fc	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.29	gr_api_pal_gfx3.c:547 gr_api_pal_gfx4.c:251	
+table-slot-B	0x475ce28	0x3b09798	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:23	nvnBufferBuilderGetSize; table B; S1 uses 1, S2 uses 2
+table-slot-B	0x475ce30	0x3b097a0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:23	nvnBufferInitialize; table B; S1 uses 2, S2 uses 3
+table-slot-B	0x475ce40	0x3b097b0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:23	nvnBufferFinalize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cea8	0x3b09818	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:24	nvnTextureBuilderSetWidth; table B; S1 uses 1, S2 uses 2
+table-slot-B	0x475cf60	0x3b098d0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:25	nvnTextureBuilderGetWidth; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cf68	0x3b098d8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:25	nvnTextureBuilderGetHeight; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cf70	0x3b098e0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:25	nvnTextureBuilderGetDepth; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d058	0x3b099c8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:25	nvnTextureInitialize; table B; S1 uses 2, S2 uses 2
+table-slot-B	0x475d068	0x3b099d8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:26	nvnTextureFinalize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d098	0x3b09a08	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:26	nvnTextureGetWidth; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d0a0	0x3b09a10	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:26	nvnTextureGetHeight; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d0a8	0x3b09a18	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:26	nvnTextureGetDepth; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d130	0x3b09aa0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:26	nvnTextureGetStorageSize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cd90	0x3b09700	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:27	nvnTexturePoolRegisterTexture; table B; S1 uses 5, S2 uses 4
+table-slot-B	0x475cd98	0x3b09708	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:27	nvnTexturePoolRegisterImage; table B; S1 uses 5, S2 uses 4
+table-slot-B	0x475cdd0	0x3b09740	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:27	nvnSamplerPoolRegisterSampler; table B; S1 uses 2, S2 uses 2
+table-slot-B	0x475d280	0x3b09bf0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:27	nvnSamplerCompare; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475ccf0	0x3b09660	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:28	nvnMemoryPoolBuilderSetDefaults; table B; S1 uses 1, S2 uses 2
+table-slot-B	0x475cce8	0x3b09658	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:28	nvnMemoryPoolBuilderSetDevice; table B; S1 uses 1, S2 uses 2
+table-slot-B	0x475cd00	0x3b09670	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:28	nvnMemoryPoolBuilderSetFlags; table B; S1 uses 1, S2 uses 2
+table-slot-B	0x475ccf8	0x3b09668	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:28	nvnMemoryPoolBuilderSetStorage; table B; S1 uses 1, S2 uses 2
+table-slot-B	0x475cd28	0x3b09698	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:28	nvnMemoryPoolInitialize; table B; S1 uses 1, S2 uses 2
+table-slot-B	0x475ccb8	0x3b09628	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:29	nvnProgramFinalize; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d4e0	0x3b09e60	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:30	nvnVertexAttribStateGetStreamIndex; table B; S1 uses 2, S2 uses 2
+table-slot-B	0x475d4d8	0x3b09e58	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:30	nvnVertexAttribStateGetFormat; table B; S1 uses 1, S2 uses 2
+table-slot-B	0x475d4c8	0x3b09e48	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:30	nvnVertexAttribStateSetFormat; table B; S1 uses 1, S2 uses 2
+table-slot-B	0x475d4d0	0x3b09e50	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:30	nvnVertexAttribStateSetStreamIndex; table B; S1 uses 1, S2 uses 2
+table-slot-B	0x475d500	0x3b09e80	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:31	nvnVertexStreamStateGetStride; table B; S1 uses 2, S2 uses 2
+table-slot-B	0x475d508	0x3b09e88	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:31	nvnVertexStreamStateGetDivisor; table B; S1 uses 1, S2 uses 2
+table-slot-B	0x475d4f0	0x3b09e70	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:31	nvnVertexStreamStateSetStride; table B; S1 uses 1, S2 uses 2
+table-slot-B	0x475d4f8	0x3b09e78	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx4.c:31	nvnVertexStreamStateSetDivisor; table B; S1 uses 1, S2 uses 2
+fn	0x265320c		none	-	no match yet	gr_api_pal_gfx4.c:217	
+fn	0xc575b4		none	-	no match yet	gr_api_pal_gfx4.c:272	
+fn	0xc58900	0xc05e4	medium	call-graph	auto nvn; mnemonic 3-gram sim 0.23	gr_api_pal_gfx4.c:277	
+fn	0xc571f4	0x1396b0	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.27	gr_api_pal_gfx4.c:289	
+fn	0x107ee18		none	-	no match yet	gr_api_pal_gfx4.c:293	
+fn	0xdc1d4c		none	-	no match yet	gr_api_pal_gfx4.c:297	
+fn	0x2ac72d8	0x2adcd88	high	call-graph	auto nvnset2; mnemonic 3-gram sim 0.35	gr_api_pal_gfx4.c:302	
+fn	0x2ac7530		none	-	no match yet	gr_api_pal_gfx4.c:307	
+fn	0x12e9ac0	0x794ea0	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.42	gr_api_pal_gfx4.c:319	
+fn	0x2653b38	0x2addb98	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.53	gr_api_pal_gfx4.c:322	
+fn	0xc07bc4		none	-	no match yet	gr_api_pal_gfx4.c:332	
+fn	0xc07cf8	0x36ce68	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.27	gr_api_pal_gfx4.c:334	
+fn	0xb77208	0x112cb8	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.52	gr_api_pal_gfx4.c:389	
+fn	0xb769fc	0x112b80	high	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.51	gr_api_pal_gfx4.c:389	
+fn	0xb778e0	0x116ac0	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.5	gr_api_pal_gfx4.c:404	
+fn	0xb77408	0x116f40	high	call-graph	auto callgraph; mnemonic 3-gram sim 0.51	gr_api_pal_gfx4.c:404	
+fn	0xb788e4	0x2ad964c	low	guessed	auto callgraph; mnemonic 3-gram sim 0.15	gr_api_pal_gfx4.c:407	
+fn	0xb78cb0	0x2ad93e0	low	guessed	auto callgraph; mnemonic 3-gram sim 0.15	gr_api_pal_gfx4.c:407	
+rodata	0x3b55cd8		none	-	not yet	gr_api_pal_gfx4.c:432	
+rodata	0x3b84380		none	-	not yet	gr_api_pal_gfx4.c:432	
+rodata	0x3b7ee59		none	-	not yet	gr_api_pal_gfx4.c:432	
+got	0x46d66f8		none	-	not yet	gr_api_pal_gfx4.c:435	
+data	0x44daec8		none	-	not yet	gr_api_pal_gfx4.c:439	
+data	0x44daef8		none	-	not yet	gr_api_pal_gfx4.c:440	
+fn	0x343e6d0	0x2ec2740	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx4.c:441	_ZN2nn2os20InitializeLightEventEPNS0_14LightEventTypeEbNS0_14EventClearModeE
+fn	0x1588374		none	-	no match yet	gr_api_pal_gfx4.c:447	
+data	0x44dad78		none	-	not yet	gr_api_pal_gfx4.c:450	
+data	0x44dada8		none	-	not yet	gr_api_pal_gfx4.c:450	
+fn	0x1588244		none	-	no match yet	gr_api_pal_gfx4.c:467	
+fn	0x1587a5c	0x8f312c	low	guessed	auto callgraph; mnemonic 3-gram sim 0.11	gr_api_pal_gfx4.c:490	
+fn	0x1585200	0x8f1f80	low	guessed	auto callgraph; mnemonic 3-gram sim 0.07	gr_api_pal_gfx4.c:494	
+fn	0x1585258	0x8f2050	low	guessed	auto callgraph; mnemonic 3-gram sim 0.07	gr_api_pal_gfx4.c:495	
+fn	0xc07784	0x36ca60	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.16	gr_api_pal_gfx4.c:499	
+got	0x46e0000		none	-	not yet	gr_api_pal_gfx5.c:104 gr_api_pal_gfx5.c:1132 gr_api_pal_gfx5.c:1180 gr_api_pal_gfx5.c:2327	
+table-slot-B	0x475cc88	0x3b09560	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:107	nvnWindowSetCrop; table B; S1 uses 1, S2 uses 1
+code-ptr	0xcd1e38		none	-	no match yet	gr_api_pal_gfx5.c:110	
+code-ptr	0x343c340	0x2ec2680	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx5.c:124 gr_api_pal_gfx5.c:164 gr_api_pal_gfx5.c:265 gr_api_pal_gfx5.c:347 gr_api_pal_gfx5.c:388 gr_api_pal_gfx5.c:468 +41 more	_ZN2nn2os9LockMutexEPNS0_9MutexTypeE
+code-ptr	0xb6b000		none	-	mid-function address (in main+b6abd4 +0x42c): needs manual alignment	gr_api_pal_gfx5.c:126	
+code-ptr	0x2aae000		none	-	mid-function address (in main+2aadda0 +0x260): needs manual alignment	gr_api_pal_gfx5.c:128 gr_api_pal_gfx5.c:130 gr_api_pal_gfx5.c:133 gr_api_pal_gfx5.c:352 gr_api_pal_gfx5.c:354 gr_api_pal_gfx5.c:395 +3 more	
+code-ptr	0xcd17e4	0x1cb718	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.43	gr_api_pal_gfx5.c:139 gr_api_pal_gfx5.c:171 gr_api_pal_gfx5.c:362 gr_api_pal_gfx5.c:399 gr_api_pal_gfx5.c:729 gr_api_pal_gfx5.c:765 +4 more	
+code-ptr	0x343c3a0	0x2ec3930	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx5.c:150 gr_api_pal_gfx5.c:182 gr_api_pal_gfx5.c:373 gr_api_pal_gfx5.c:410 gr_api_pal_gfx5.c:528 gr_api_pal_gfx5.c:544 +36 more	_ZN2nn2os23SignalConditionVariableEPNS0_21ConditionVariableTypeE
+code-ptr	0x343c360	0x2ec26a0	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx5.c:152 gr_api_pal_gfx5.c:184 gr_api_pal_gfx5.c:271 gr_api_pal_gfx5.c:375 gr_api_pal_gfx5.c:412 gr_api_pal_gfx5.c:473 +41 more	_ZN2nn2os11UnlockMutexEPNS0_9MutexTypeE
+code-ptr	0xb6bb48		none	-	no match yet	gr_api_pal_gfx5.c:220	
+code-ptr	0xb4f000		none	-	mid-function address (in main+b4ea30 +0x5d0): needs manual alignment	gr_api_pal_gfx5.c:349 gr_api_pal_gfx5.c:393	
+code-ptr	0x2aaf000		none	-	mid-function address (in main+2aaefb0 +0x50): needs manual alignment	gr_api_pal_gfx5.c:356 gr_api_pal_gfx5.c:719 gr_api_pal_gfx5.c:721 gr_api_pal_gfx5.c:723 gr_api_pal_gfx5.c:761 gr_api_pal_gfx5.c:830 +7 more	
+code-ptr	0xb4f868		none	-	no match yet	gr_api_pal_gfx5.c:453	
+bss	0x4765000		none	-	not yet	gr_api_pal_gfx5.c:484 gr_api_pal_gfx5.c:488 gr_api_pal_gfx5.c:1628 gr_api_pal_gfx5.c:1635 gr_api_pal_gfx5.c:1691 gr_api_pal_gfx5.c:1711 +10 more	
+code-ptr	0x343c390	0x2ec3e40	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx5.c:493 gr_api_pal_gfx5.c:499 gr_api_pal_gfx5.c:505 gr_api_pal_gfx5.c:512 gr_api_pal_gfx5.c:1211 gr_api_pal_gfx5.c:1218 +4 more	_ZN2nn2os21WaitConditionVariableEPNS0_21ConditionVariableTypeEPNS0_9MutexTypeE
+code-ptr	0xb6d000		none	-	mid-function address (in main+b6cfb4 +0x4c): needs manual alignment	gr_api_pal_gfx5.c:716 gr_api_pal_gfx5.c:759	
+code-ptr	0xb6d4c0		none	-	no match yet	gr_api_pal_gfx5.c:795	
+code-ptr	0xb64000		none	-	mid-function address (in main+b63e9c +0x164): needs manual alignment	gr_api_pal_gfx5.c:827 gr_api_pal_gfx5.c:870	
+code-ptr	0xb64dd0		none	-	no match yet	gr_api_pal_gfx5.c:964	
+code-ptr	0xb64f10		none	-	no match yet	gr_api_pal_gfx5.c:979	
+code-ptr	0xb60000		none	-	mid-function address (in main+b5fe9c +0x164): needs manual alignment	gr_api_pal_gfx5.c:1007 gr_api_pal_gfx5.c:1050	
+code-ptr	0xb6035c		none	-	no match yet	gr_api_pal_gfx5.c:1099	
+table-slot-B	0x475d9d0	0x3b0a3f8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:1140 gr_api_pal_gfx5.c:1147	nvnSyncWait; table B; S1 uses 1, S2 uses 1
+code-ptr	0xcd1a74		none	-	no match yet	gr_api_pal_gfx5.c:1158	
+code-ptr	0xcd1c54	0x149d8c	medium	call-graph	auto str+nvn+imm; mnemonic 3-gram sim 0.16	gr_api_pal_gfx5.c:1164	
+code-ptr	0xcd268c		none	-	no match yet	gr_api_pal_gfx5.c:1168	
+code-ptr	0xcd197c		none	-	no match yet	gr_api_pal_gfx5.c:1189	
+code-ptr	0xb6e61c		none	-	no match yet	gr_api_pal_gfx5.c:1455 gr_api_pal_gfx5.c:1978 gr_api_pal_gfx5.c:1998	
+code-ptr	0xb504ec		none	-	no match yet	gr_api_pal_gfx5.c:1479 gr_api_pal_gfx5.c:1517	
+code-ptr	0x343da20	0x2ec2570	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx5.c:1494 gr_api_pal_gfx5.c:1556 gr_api_pal_gfx5.c:1580 gr_api_pal_gfx5.c:2041 gr_api_pal_gfx5.c:2102	_ZN2nn2os11GetTlsValueENS0_7TlsSlotE
+code-ptr	0x343cf10	0x2ec2520	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx5.c:1626 gr_api_pal_gfx5.c:1688 gr_api_pal_gfx5.c:1708 gr_api_pal_gfx5.c:2140 gr_api_pal_gfx5.c:2160 gr_api_pal_gfx5.c:2544 +10 more	__cxa_guard_acquire
+code-ptr	0x27bf000		none	-	mid-function address (in main+27bedb0 +0x250): needs manual alignment	gr_api_pal_gfx5.c:1630 gr_api_pal_gfx5.c:1694 gr_api_pal_gfx5.c:1714 gr_api_pal_gfx5.c:2145 gr_api_pal_gfx5.c:2165	
+code-ptr	0xf538c0	0x17f3d0	low	guessed	auto callgraph; mnemonic 3-gram sim 0.13	gr_api_pal_gfx5.c:1632 gr_api_pal_gfx5.c:1696 gr_api_pal_gfx5.c:1716 gr_api_pal_gfx5.c:2147 gr_api_pal_gfx5.c:2167	
+got	0x46d3000		none	-	not yet	gr_api_pal_gfx5.c:1633 gr_api_pal_gfx5.c:1697 gr_api_pal_gfx5.c:1717 gr_api_pal_gfx5.c:2148 gr_api_pal_gfx5.c:2168	
+code-ptr	0x343cf20	0x2ec2530	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx5.c:1641 gr_api_pal_gfx5.c:1705 gr_api_pal_gfx5.c:1725 gr_api_pal_gfx5.c:2156 gr_api_pal_gfx5.c:2176 gr_api_pal_gfx5.c:2555 +10 more	__cxa_guard_release
+code-ptr	0xb4e600		none	-	no match yet	gr_api_pal_gfx5.c:1645 gr_api_pal_gfx5.c:2118	
+code-ptr	0xb48fe8		none	-	no match yet	gr_api_pal_gfx5.c:1653 gr_api_pal_gfx5.c:2126	
+rodata	0x3ba5000		none	-	not yet	gr_api_pal_gfx5.c:1666 gr_api_pal_gfx5.c:1672	
+rodata	0x3b62000		none	-	not yet	gr_api_pal_gfx5.c:1668 gr_api_pal_gfx5.c:1677	
+rodata	0x3af6000		none	-	not yet	gr_api_pal_gfx5.c:1670 gr_api_pal_gfx5.c:1681	
+code-ptr	0x343e5c0	0x2ec25a0	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx5.c:1675 gr_api_pal_gfx5.c:1686 gr_api_pal_gfx5.c:2727	_ZN2nn4diag6detail9AbortImplEPKcS3_S3_iS3_z
+code-ptr	0x343c640	0x2ec2580	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx5.c:1676 gr_api_pal_gfx5.c:2730	abort
+rodata	0x3b4f000		none	-	not yet	gr_api_pal_gfx5.c:1679	
+rodata	0x3b3a000		none	-	not yet	gr_api_pal_gfx5.c:1683 gr_api_pal_gfx5.c:2724	
+code-ptr	0x343ce90		none	-	PLT stub of the same import	gr_api_pal_gfx5.c:1728 gr_api_pal_gfx5.c:2729	_ZNKSt3__120__vector_base_commonILb1EE20__throw_length_errorEv
+got	0x46e2000		none	-	not yet	gr_api_pal_gfx5.c:1750 gr_api_pal_gfx5.c:1755 gr_api_pal_gfx5.c:1758 gr_api_pal_gfx5.c:2210 gr_api_pal_gfx5.c:2214 gr_api_pal_gfx5.c:2216 +6 more	
+got	0x46d8000		none	-	not yet	gr_api_pal_gfx5.c:1772 gr_api_pal_gfx5.c:1776 gr_api_pal_gfx5.c:1778 gr_api_pal_gfx5.c:1824 gr_api_pal_gfx5.c:1828 gr_api_pal_gfx5.c:1830 +27 more	
+code-ptr	0x343c290	0x2ec2540	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx5.c:1784 gr_api_pal_gfx5.c:1835	_ZN2nn2os16GetCurrentThreadEv
+code-ptr	0xc04214	0x18b20	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.38	gr_api_pal_gfx5.c:1793	
+code-ptr	0x343e5d0	0x2ec2560	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx5.c:1811 gr_api_pal_gfx5.c:2300	_ZN2nn2os14WaitLightEventEPNS0_14LightEventTypeE
+code-ptr	0x343e5e0	0x2ec2590	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx5.c:1823 gr_api_pal_gfx5.c:2187	_ZN2nn2os16SignalLightEventEPNS0_14LightEventTypeE
+code-ptr	0x343c230	0x2ec3d90	high	byte-verified	PLT stub of the same import	gr_api_pal_gfx5.c:1945	memmove
+code-ptr	0xc7684c	0x960e0	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.39	gr_api_pal_gfx5.c:1986	
+code-ptr	0x27b0fd4		none	-	no match yet	gr_api_pal_gfx5.c:2059	
+got	0x46dc000		none	-	not yet	gr_api_pal_gfx5.c:2188 gr_api_pal_gfx5.c:2192 gr_api_pal_gfx5.c:2195 gr_api_pal_gfx5.c:2587 gr_api_pal_gfx5.c:2591 gr_api_pal_gfx5.c:2592 +1 more	
+code-ptr	0xfbbe68	0x1f8e0	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.25	gr_api_pal_gfx5.c:2198	
+got	0x46dd000		none	-	not yet	gr_api_pal_gfx5.c:2199 gr_api_pal_gfx5.c:2203 gr_api_pal_gfx5.c:2206 gr_api_pal_gfx5.c:2602 gr_api_pal_gfx5.c:2606 gr_api_pal_gfx5.c:2607 +3 more	
+code-ptr	0x2b7fc1c	0x18c60	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.48	gr_api_pal_gfx5.c:2209	
+code-ptr	0xc9cdfc	0x18dc0	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.46	gr_api_pal_gfx5.c:2270	
+bss	0x475a000		none	-	not yet	gr_api_pal_gfx5.c:2271	
+rodata	0x3ffffff		none	-	not yet	gr_api_pal_gfx5.c:2380	
+bss	0x4763000		none	-	not yet	gr_api_pal_gfx5.c:2407 gr_api_pal_gfx5.c:2411 gr_api_pal_gfx5.c:2413 gr_api_pal_gfx5.c:2677 gr_api_pal_gfx5.c:2683 gr_api_pal_gfx5.c:2688	
+code-ptr	0xb47454		none	-	no match yet	gr_api_pal_gfx5.c:2482	
+code-ptr	0x2a29020	0x21d90	medium	call-graph	auto callgraph; mnemonic 3-gram sim 0.37	gr_api_pal_gfx5.c:2498	
+bss	0x4759000		none	-	not yet	gr_api_pal_gfx5.c:2499 gr_api_pal_gfx5.c:2503 gr_api_pal_gfx5.c:2692 gr_api_pal_gfx5.c:2696 gr_api_pal_gfx5.c:2698	
+code-ptr	0x27b4930	0x21d80	low	guessed	auto callgraph; mnemonic 3-gram sim 0.0	gr_api_pal_gfx5.c:2525	
+code-ptr	0x27b47f8	0x2c3bcbc	high	call-graph	auto imm3; mnemonic 3-gram sim 0.34	gr_api_pal_gfx5.c:2540	
+code-ptr	0x2b7b000		none	-	no match yet	gr_api_pal_gfx5.c:2548 gr_api_pal_gfx5.c:2623 gr_api_pal_gfx5.c:2681	
+got	0x46d9000		none	-	not yet	gr_api_pal_gfx5.c:2576	
+rodata	0x3b8a000		none	-	not yet	gr_api_pal_gfx5.c:2718	
+rodata	0x3b02000		none	-	not yet	gr_api_pal_gfx5.c:2720	
+rodata	0x3ad5000		none	-	not yet	gr_api_pal_gfx5.c:2722	
+got	0x46d4000		none	-	not yet	gr_api_pal_gfx5.c:2731	
+table-slot-B	0x475d2d0	0x3b09c40	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2845	nvnBlendStateGetBlendTarget; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d2d8	0x3b09c48	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2847	nvnBlendStateGetBlendFunc; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d2e0	0x3b09c50	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2850	nvnBlendStateGetBlendEquation; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d290	0x3b09c00	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2860	nvnBlendStateSetDefaults; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d298	0x3b09c08	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2864	nvnBlendStateSetBlendTarget; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d2a0	0x3b09c10	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2865	nvnBlendStateSetBlendFunc; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d2a8	0x3b09c18	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2866	nvnBlendStateSetBlendEquation; table B; S1 uses 1, S2 uses 1
+code-ptr	0x14b4178		none	-	no match yet	gr_api_pal_gfx5.c:2868 gr_api_pal_gfx5.c:2871	
+table-slot-B	0x475d020	0x3b09990	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2890	nvnTextureViewGetLevels; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d028	0x3b09998	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2892	nvnTextureViewGetLayers; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d030	0x3b099a0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2894	nvnTextureViewGetFormat; table B; S1 uses 1, S2 uses 0; NOT CALLED through this table in S2 (the S2 code path changed)
+table-slot-B	0x475d040	0x3b099b0	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2896	nvnTextureViewGetDepthStencilMode; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d048	0x3b099b8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2898	nvnTextureViewGetTarget; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d038	0x3b099a8	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2900	nvnTextureViewGetSwizzle; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cfe8	0x3b09958	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2910	nvnTextureViewSetDefaults; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cff0	0x3b09960	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2915	nvnTextureViewSetLevels; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475cff8	0x3b09968	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2916	nvnTextureViewSetLayers; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d000	0x3b09970	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2917	nvnTextureViewSetFormat; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d010	0x3b09980	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2918	nvnTextureViewSetDepthStencilMode; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d018	0x3b09988	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2919	nvnTextureViewSetTarget; table B; S1 uses 1, S2 uses 1
+table-slot-B	0x475d008	0x3b09978	high	byte-verified	NVN proc-name string -> slot store in filler (S1 0xbe0xxx, S2 0x52dxxx/0x530xxx)	gr_api_pal_gfx5.c:2920	nvnTextureViewSetSwizzle; table B; S1 uses 1, S2 uses 1
+code-ptr	0x2650e40		none	-	no match yet	gr_api_pal_gfx5.c:2922 gr_api_pal_gfx5.c:2925	
+patch	0x2b7a874	0x18060	high	byte-verified	byte-verified: same insn sequence (frame settings +0x20 index, +0xc0/+0xc4, +0x6030 window table, then WindowSetPresentInterval via GOT 0x39bf050); S2 word 0x110006a1 ADD W1,W21,#1 (S1 0x11000681, W20)	dm/host/paldea_fps.h:28	pfps orig word must become 0x110006a1; replacement MOV W1,#1 unchanged
+patch	0xd9643c	0x3f82c	high	byte-verified	byte-verified: same LDR X8,[X8,X20,LSL#3] (0xf8747908) then SUB X8,X8,#1 / SCVTF / FDIV / FCVT S8 / vcall +0x58	dm/host/paldea_fps.h:29	same orig/replacement words
+patch	0xd96440	0x3f834	high	byte-verified	byte-verified: SUB X8,X8,#1 (0xd1000508); NOT adjacent to the LDR in S2 (SCVTF D0,D0 at 0x3f830 between, harmless: it does not touch X8)	dm/host/paldea_fps.h:30	same words
+patch	0x3c2fbb0	0x308bb90	high	byte-verified	frame-time table {16666667,33333334,50000000,66666667,83333334} unique in S2 at 0x308bb88 (rodata), read via GOT 0x39b4ce0 at 0x3f824 (S1 GOT 0x46d8bc0)	dm/host/paldea_fps.h:33	PFPS_STEP: entry [1]; S2 rodata 0x2ec7000..0x36ea000 is past text, OK for the data-write rule
+patch	0x46d8bc0	0x39b4ce0	high	byte-verified	GOT entry for the frame-time table, same role (S1 0xd96430 / S2 0x3f824)	dm/host/paldea_fps.h:8	
+patch	0x46e0bd8	0x39bf050	high	byte-verified	GOT entry to the B-table nvnWindowSetPresentInterval (S2 var 0x3b09558), same role (S1 0x2b7a88c / S2 0x18078)	dm/host/paldea_fps.h:6	
+patch	0x2b7a7a0	0x17f60	low	guessed	frame timing block is inside the S2 main loop 0x179a0 (S1 0x2b79f60); exact start not pinned	dm/host/paldea_fps.h:4	
+patch	0x146e80c	0x94bb44	high	byte-verified	byte-verified: CMP W23,#0x800 / B.NE / MOV W8,#0x400 (0x52808008) in S2 fn 0x94b900 (S1 0x146e5f0, auto str-anchor, sim 0.56)	dm/games/0100A3D008C5C000/builtin_mods/shadows_*.pchtxt	shadow map size site; .pchtxt (nsobid 421C54..) needs an S2 copy keyed to the S2 build id
+patch	0x146e860	0x94bb98	high	byte-verified	byte-verified: CMP W23,#4 / B.NE / MOV W8,#2 (0x52800048) / STR W8,[X19,#0x34]	dm/host/loader.c:674	same words
+patch	0x293dcc0		none	-	the 33.33 ms double (0x4040aaaab042528b, MOVZ/MOVK x9) is not built anywhere in S2 text or rodata; S1 fn 0x293dc08 auto-matched to S2 0x922248 (sim 0.27) which has no such constant	dm/host/loader.c:672	S2 dynamic-resolution judge changed (Switch 2 targets differ); DM_PAL_DYNRES_60 has no S2 site
+patch	0x176c6e8		none	-	S1 ctor 0x176c6b0 (vtable 0x446a000, preset table 0x3c5f120): neither the MOV X9,#0xf/MOVK #2 + MOVK X8,#4 pair nor the preset float table exists in S2	dm/host/loader.c:673	dynres preset list changed in S2: DM_PAL_DYNRES_MIN has no S2 site
+patch	0x3c5f120		none	-	preset table bytes not found in S2	dm/host/loader.c:666	
+global	0x46d8da8	0x39be8e8	high	call-graph	GOT entry -> B-table nvnBufferMap var (S1 0x475ce48 -> S2 0x3b097b8)	dm/gfx/gr/gr_hooks.c:20	S2 reaches nvnBufferMap 9 times through this GOT entry and 11 times by direct ADRP to the table var: redirecting the GOT entry alone misses those; overwrite the var 0x3b097b8 itself (after the filler ran) instead

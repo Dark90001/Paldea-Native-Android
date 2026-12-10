@@ -1,0 +1,7 @@
+object	s1_off	s2_off	evidence	source
+CommandBufferImpl	0xb0 (NVNcommandBuffer*)	0xd0	every CommandBuffer method (ldr x0,[x0,#0xd0]) e.g. S2 0x15badb4, 0x181058, 0x1e50	gr_api_pal_gfx.c:12 (PALG_CB), gr_api_pal.c:13
+ColorTargetViewImpl	0x8 NVNtexture*, 0x10 NVNtextureView*	same	SetRenderTargets S2 0x181204 ldp [x11,#8]; ClearColor	gr_api_pal_gfx.c:254
+DepthStencilViewImpl	0x8 / 0x10	same	SetRenderTargets S2 0x181218 ldp [x3,#8]	gr_api_pal_gfx.c:256
+TextureImpl	0x8 NVNtexture*	same	CopyImage S2 0x15ba8b0 ldr [x1,#8]	gr_api_pal_gfx.c:77
+TextureCopyRegion	+0x18 mip(u16), +0x1c base layer, +0x20 count	same	CopyImage S2 0x15ba90c/0x15ba9d4	gr_api_pal_gfx.c:65
+NVNtextureView	16 bytes	16 bytes	stack slot stp xzr,xzr; SetDefaults/SetLevels	gr_api_pal_gfx.c:79
