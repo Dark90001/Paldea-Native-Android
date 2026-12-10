@@ -92,10 +92,10 @@ PAL_S2 = [   # (host function, Switch 2 main offset, Switch 1 4.0.0 offset, basi
     ('palj_stream_cache',                0xbac4a0,  0xb76ba4, 'call-graph'),
     ('palj_pool_allocator_create',       0x8f3780, 0x1587e24, 'call-graph'),
     ('pale_draw',                        0x165500,  0xb51ef8, 'byte-verified'),
-    ('pale_bind_texture',               0x2ade1a8,  0xb60e30, 'call-graph'),
+    ('pale_bind_texture',               0x2ade1a8,  0xb60e30, 'byte-verified'),
     ('pale_bind_image',                  0x167b98,  0xb578d0, 'byte-verified'),
-    ('pale_pass_begin',                  0x1632b0,  0xb515a4, 'call-graph'),
-    ('pale_pass_clear',                  0x163184,  0xb53564, 'call-graph'),
+    ('pale_pass_begin_s2',               0x1632b0,  0xb515a4, 'byte-verified'),   # (its own host function: (ps, ctx), no render targets or clears, scissors from the viewports)
+    ('pale_pass_clear',                  0x163184,  0xb53564, 'byte-verified'),
 ]
 # The host functions ported to the Switch 2 layouts (g_gr_game == 5 paths: gr_api_pal.c PAL_CB +0xd0 and the conservative raster, gr.h gr_s2_off for the slots and
 #   conversions; s2/notes.md "Phase 2"). Only these go into gr_hooks.inc for game 5; the others above stay mapped but unhooked until their own layouts are compared.
@@ -103,6 +103,17 @@ PAL_S2_PORTED = {
     'pal_dispatch', 'pal_draw', 'pal_draw_instanced', 'pal_draw_indexed', 'pal_draw_indexed_instanced', 'pal_set_vertex_buffer', 'pal_set_constant_buffer',
     'pal_set_storage_buffer', 'pal_set_texture', 'pal_set_shader', 'pal_set_vertex_state', 'pal_set_scissors', 'pal_set_viewports', 'pal_set_viewport_scissor',
     'pal_set_rasterizer', 'pal_set_blend', 'pal_set_depth_stencil',
+    # tier 2 (s2/notes.md phase 3): Game Freak's draw executor, binds and pass
+    'pale_draw', 'pale_bind_texture', 'pale_bind_image', 'pale_pass_clear', 'pale_pass_begin_s2',
+    # tier 3: nn::gfx copies, clears, barriers, render targets
+    'palg_copy_image', 'palg_clear_color', 'palg_clear_depth_stencil', 'palg_downsample', 'palg_barrier', 'palg_barrier_order', 'palg_set_line_width',
+    'palg_set_render_targets',
+    # tier 4: the alpha-test blend binds, the screen copy, Game Freak's indirect / transform feedback draws and buffer copy
+    'palg_blend_alpha', 'palg_blend_alpha_cb', 'palg_copy_screen', 'paleg_copy_buf_buf', 'paleg_draw_tf', 'paleg_multi_arrays_ind_count',
+    'paleg_multi_elements_ind_count', 'paleg_draw_arrays_ind', 'paleg_copy_tex_buf',
+    # tier 5: nn::gfx's BufferImpl (init, fini, map, flush, invalidate, address) and the debug labels
+    'palh_pool_label', 'palh_buffer_label', 'palh_sampler_label', 'palh_buffer_init', 'palh_buffer_fini', 'palh_buffer_map', 'palh_buffer_flush',
+    'palh_buffer_invalidate', 'palh_buffer_address',
 }
 PAL_S2_LEAVES = {0x167b98, 0x168224, 0x181054, 0x181068, 0x3df0c4, 0x3df0d8, 0x15b9ba0, 0x15b9bc0, 0x15b9be0, 0x15ba5d0, 0x15ba628, 0x15badac, 0x15badcc, 0x15bb090, 0x2ade554, 0x2adeefc}   # (entries without PACIBSP: leaves, checked by hand in the map)
 # Not mapped (no verified Switch 2 function): left out of the table; see s2/s2_map.tsv and s2/notes.md

@@ -7,10 +7,13 @@
 #include "gr.h"
 #include "gr_cl.h"
 #include <string.h>
+#include <stdlib.h>
 
 void *gr_nvn_put(void *cb, uint16_t op, uint32_t payload); int gr_nvn_recording(void *cb);
 
-#define PALG_CB(o) (*(void **)((uint8_t *)(o) + 0xb0))
+// (Scarlet's Switch 2 program, g_gr_game == 5: CommandBufferImpl's NVNcommandBuffer at +0xd0, as gr_api_pal.c PAL_CB. Ported there (hook tier 3, s2/notes.md phase 3):
+//   CopyImage, ClearColorTarget, ClearDepthStencil, Downsample, Barrier, the barrier order (its mask 0x149c0 there), SetLineWidth, SetRenderTargets)
+#define PALG_CB(o) (*(void **)((uint8_t *)(o) + (g_gr_game == 5 ? 0xd0 : 0xb0)))
 // nn::gfx's NVN pointer variables (GOT main+0x46d2xxx -> variable: the RELATIVE relocations' addends)
 enum {
     PGV_TEX_TARGET = 0x46ffc80,      // nvnTextureGetTarget            (GOT 0x46d2220)
@@ -107,8 +110,13 @@ void palg_copy_screen(const uint8_t *a, const uint8_t *b, uint8_t *o) {
     if (s1 == 0.0f && s0 == 0.0f) { dx = cx; dy = (H - ch) - ty; dw = cw; dh = ch; }
     else {
         float sx = s1 / (float)W, sy = s0 / (float)H, t;
-        t = sx * (float)cx; t = t + *(const float *)(b + 0x100); dx = (int32_t)t;
-        t = sy * (float)((H - ch) - ty); t = t + *(const float *)(b + 0x104); dy = (int32_t)t;
+        if (g_gr_game == 5) {   // S2 0xc5e084 / 0xc5e090: FMADD (fused)
+            dx = (int32_t)__builtin_fmaf(sx, (float)cx, *(const float *)(b + 0x100));
+            dy = (int32_t)__builtin_fmaf(sy, (float)((H - ch) - ty), *(const float *)(b + 0x104));
+        } else {
+            t = sx * (float)cx; t = t + *(const float *)(b + 0x100); dx = (int32_t)t;
+            t = sy * (float)((H - ch) - ty); t = t + *(const float *)(b + 0x104); dy = (int32_t)t;
+        }
         dw = (int32_t)(sx * (float)cw); dh = (int32_t)(sy * (float)ch);
     }
     r1[0] = dx; r1[1] = dy; r1[3] = dw; r1[4] = dh;
@@ -219,6 +227,7 @@ void palg_clear_depth_stencil(uint8_t *o, const uint8_t *dsv, float depth, int32
         (cb, 0, NULL, NULL, *(void *const *)(dsv + 8), *(void *const *)(dsv + 0x10));
     uint32_t dm; int32_t smask;
     if (mode == 1) { dm = 1; smask = 0; } else if (mode == 2) { dm = 0; smask = -1; } else if (mode == 3) { dm = 1; smask = -1; }
+    else if (g_gr_game == 5) abort();   // (the Switch 2 program's own abort, main+0x2ec28e0, a PLT call: the same end)
     else { GR_FN(0x343db20, void (*)(const void *, const void *, int32_t))(g_gr_main + 0x3b886bc, g_gr_main + 0x3b886bc, 0); __builtin_unreachable(); }
     grc_clear_bound_ds *g = gr_nvn_put(cb, GRC_CLEAR_BOUND_DS, sizeof *g);
     if (g) *g = (grc_clear_bound_ds){ depth, (int32_t)dm, stencil, smask };
@@ -235,9 +244,9 @@ void palg_barrier(uint8_t *o, uint32_t f) {
     b |= (uint32_t)((f & 0x4020) != 0) << 4; b |= (uint32_t)((f & 0x2050) != 0) << 5;
     if (b) NVNCALL(PGV_BARRIER, nvnCommandBufferBarrier, void (*)(void *, uint32_t))(PALG_CB(o), b);
 }
-// main+0xc8d070: Barrier(1) when the bits have any of 0x49c0
+// main+0xc8d070: Barrier(1) when the bits have any of 0x49c0 (the Switch 2 program's, main+0x181068: 0x149c0, one bit more)
 void palg_barrier_order(uint8_t *o, uint32_t f) {
-    if (f & 0x49c0) NVNCALL(PGV_BARRIER, nvnCommandBufferBarrier, void (*)(void *, uint32_t))(PALG_CB(o), 1);
+    if (f & (g_gr_game == 5 ? 0x149c0u : 0x49c0u)) NVNCALL(PGV_BARRIER, nvnCommandBufferBarrier, void (*)(void *, uint32_t))(PALG_CB(o), 1);
 }
 // main+0xc8d098 SetLineWidth
 void palg_set_line_width(uint8_t *o, float w) {

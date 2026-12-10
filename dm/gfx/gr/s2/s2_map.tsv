@@ -363,7 +363,7 @@ fn	0xb51ef8	0x165500	high	byte-verified	disasm matches (same field offsets, same
 fn	0xb53b6c		none	-	no match yet	gr_api_pal_eng.c:345	
 fn	0xb503fc		none	-	no match yet	gr_api_pal_eng.c:351	
 fn	0xb59d54	0x2ade554	high	byte-verified	disasm identical leaf (B:DrawTransformFeedback, ctx+0x310)	gr_api_pal_eng.c:375	unchanged; S2 entry is a leaf with no PACIBSP
-fn	0xb56adc	0x165b74	low	guessed	auto callgraph; mnemonic 3-gram sim 0.18	gr_api_pal_eng.c:410 gr_api_pal_eng.c:415 gr_api_pal_eng.c:424 gr_api_pal_eng.c:444 gr_api_pal_eng.c:446 gr_api_pal_eng.c:455 +1 more	
+fn	0xb56adc	0x165b74	high	byte-verified	disasm compared (texture view lookup: *(G+0x6280), lock +0x40/+0x50, 32-byte entries at +0, index view+8; S2 uses CASP for the counted lock)	gr_api_pal_eng.c:410 gr_api_pal_eng.c:415 gr_api_pal_eng.c:424 gr_api_pal_eng.c:444 gr_api_pal_eng.c:446 gr_api_pal_eng.c:455 +1 more	
 fn	0xbcc070		none	-	no match yet	gr_api_pal_eng.c:414 gr_api_pal_eng2.c:242 gr_api_pal_eng2.c:243 gr_api_pal_gfx2.c:503 gr_api_pal_gfx2.c:504	
 fn	0xb59b6c		none	-	no match yet	gr_api_pal_eng.c:491	
 fn	0xb60ca8		none	-	no match yet	gr_api_pal_eng.c:548	

@@ -51,6 +51,7 @@ enum {
 // ---------- small helpers (gr_api_pal.c's are static there: these are copies) ----------
 // a resource reference r (+0x70 its owner, +0x30 its key) to its entry {u8 valid; obj}: main+0xbcbbb0(*(owner + 0x110), r + 0x30)
 static const uint8_t *paleg_res(const uint8_t *r) {
+    if (g_gr_game == 5) return GR_FN(0xbcbbb0, const uint8_t *(*)(const uint8_t *, uint64_t))(r, 0);   // (Switch 2 program: main+0x1596c0(r, 0), gr_api_pal.c pale_res)
     return GR_FN(0xbcbbb0, const uint8_t *(*)(void *, const uint8_t *))(*(void *const *)(*(const uint8_t *const *)(r + 0x70) + 0x110), r + 0x30);
 }
 static uint64_t paleg_buf_address(void *nb) { return NVNCALL(PG_BUF_ADDRESS, nvnBufferGetAddress, uint64_t (*)(void *))(nb); }   // (a query)

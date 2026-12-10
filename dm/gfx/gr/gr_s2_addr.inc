@@ -48,6 +48,7 @@
     {  0xb52a6c,  0x1663c0 },   // fn medium call-graph
     {  0xb52e20,  0x1642b0 },   // fn high call-graph
     {  0xb53978,  0x163888 },   // fn high call-graph
+    {  0xb56adc,  0x165b74 },   // fn high byte-verified
     {  0xb578d0,  0x167b98 },   // fn high byte-verified
     {  0xb59d54, 0x2ade554 },   // fn high byte-verified
     {  0xb5a258, 0x2ade3c4 },   // fn high byte-verified

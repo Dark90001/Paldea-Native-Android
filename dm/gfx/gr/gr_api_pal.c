@@ -199,7 +199,9 @@ enum {
     PS_VIEWPORTS = 0x475d730, PS_SCISSORS = 0x475d748, PS_DEPTH_RANGE = 0x475d750, PS_CLEAR_COLOR = 0x475d6f8, PS_CLEAR_DS = 0x475d710,
     PS_BIND_IMG = 0x475d650, PS_TEX_HANDLE = 0x475ca60, PS_IMG_HANDLE = 0x475ca70, PS_VATTR = 0x475d5d0, PS_VSTREAM = 0x475d5d8, PS_BIND_VBUF = 0x475d5e8,
 };
+// (Switch 2 program, game 5: the resolver takes the reference itself, main+0x1596c0(r, 0), the owner lookup inside it; its entry is the same {u8 valid; obj})
 static const uint8_t *pale_res(const uint8_t *r) {
+    if (g_gr_game == 5) return GR_FN(0xbcbbb0, const uint8_t *(*)(const uint8_t *, uint64_t))(r, 0);
     return GR_FN(0xbcbbb0, const uint8_t *(*)(void *, const uint8_t *))(*(void *const *)(*(const uint8_t *const *)(r + 0x70) + 0x110), r + 0x30);
 }
 static uint64_t pale_buf_address(const uint8_t *obj) { return GR_GFN(PS_BUF_ADDRESS, uint64_t (*)(void *))(*(void *const *)(obj + 0x20)); }   // nvnBufferGetAddress (a query)
@@ -420,4 +422,25 @@ void pale_pass_begin(const uint8_t *ps, void *unused, uint8_t *ctx) {
         GR_GFN(PS_DEPTH_RANGE, void (*)(void *, float, float))(cb, dn, df);                                       // nvnCommandBufferSetDepthRange
     }
     pale_pass_clear(ps, ctx);
+}
+// Switch 2 program (game 5) main+0x1632b0 (ps, ctx): no render targets and no clears here (its caller makes them); each viewport entry also sets its scissor,
+//   {(int)x, (int)y, (int)(w + 1), (int)(h + 1)} (FCVTZS, the +1.0 added as floats) at ctx+0x144 + 16 x index; then SetViewports(0, n), SetScissors(0, n),
+//   SetDepthRange(ps+0xd0, ps+0xd4), n as on Switch 1
+void pale_pass_begin_s2(const uint8_t *ps, uint8_t *ctx) {
+    uint32_t n = 1;
+    for (const uint8_t *e = *(const uint8_t *const *)(ps + 0x50), *end = *(const uint8_t *const *)(ps + 0x58); e != end; e += 0x14) {
+        uint32_t i = *(const uint32_t *)e; float v[4]; memcpy(v, e + 4, 16); memcpy(ctx + 0xc4 + 16 * (uint64_t)i, v, 16);
+        int32_t sc[4] = { (int32_t)v[0], (int32_t)v[1], (int32_t)(v[2] + 1.0f), (int32_t)(v[3] + 1.0f) }; memcpy(ctx + 0x144 + 16 * (uint64_t)i, sc, 16);
+        if (e == *(const uint8_t *const *)(ps + 0x50)) n = i + 1; else if (i >= n) n = i + 1;
+    }
+    void *cb = PALE_CB(ctx); float dn = *(const float *)(ps + 0xd0), df = *(const float *)(ps + 0xd4);
+    if (gr_nvn_recording(cb) && n <= 16) {
+        pal_put_viewports(cb, 0, (int32_t)n, (const float *)(ctx + 0xc4), 4);
+        pal_put_scissors(cb, 0, (int32_t)n, (const int32_t *)(ctx + 0x144), 4);
+        grc_depth_range *g = gr_nvn_put(cb, GRC_DEPTH_RANGE, sizeof *g); if (g) { g->n = dn; g->f = df; }
+    } else {
+        GR_GFN(PS_VIEWPORTS, void (*)(void *, int32_t, int32_t, const void *))(cb, 0, (int32_t)n, ctx + 0xc4);    // nvnCommandBufferSetViewports
+        GR_GFN(PS_SCISSORS, void (*)(void *, int32_t, int32_t, const void *))(cb, 0, (int32_t)n, ctx + 0x144);    // nvnCommandBufferSetScissors
+        GR_GFN(PS_DEPTH_RANGE, void (*)(void *, float, float))(cb, dn, df);                                       // nvnCommandBufferSetDepthRange
+    }
 }
