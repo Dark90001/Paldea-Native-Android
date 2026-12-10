@@ -105,6 +105,9 @@ PAL_S2_PORTED = {
     'pal_set_rasterizer', 'pal_set_blend', 'pal_set_depth_stencil',
     # tier 2 (s2/notes.md phase 3): Game Freak's draw executor, binds and pass
     'pale_draw', 'pale_bind_texture', 'pale_bind_image', 'pale_pass_clear', 'pale_pass_begin_s2',
+    # tier 3: nn::gfx copies, clears, barriers, render targets
+    'palg_copy_image', 'palg_clear_color', 'palg_clear_depth_stencil', 'palg_downsample', 'palg_barrier', 'palg_barrier_order', 'palg_set_line_width',
+    'palg_set_render_targets',
 }
 PAL_S2_LEAVES = {0x167b98, 0x168224, 0x181054, 0x181068, 0x3df0c4, 0x3df0d8, 0x15b9ba0, 0x15b9bc0, 0x15b9be0, 0x15ba5d0, 0x15ba628, 0x15badac, 0x15badcc, 0x15bb090, 0x2ade554, 0x2adeefc}   # (entries without PACIBSP: leaves, checked by hand in the map)
 # Not mapped (no verified Switch 2 function): left out of the table; see s2/s2_map.tsv and s2/notes.md

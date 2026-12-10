@@ -396,9 +396,11 @@ static const gr_hook_m k_hooks[] = {
 #include "gr_hooks.inc"
 };
 // Scarlet's Switch 2 program (game 5): its hooks in tiers, each ported and checked as a group, so a bad tier can be left out on the phone (DM_GR_S2_HOOKS=<highest
-//   tier applied>; 0 none: the recording only, loader.c). Tier 1: pal_* (nn::gfx 19's CommandBufferImpl methods); 2: pale_* (Game Freak's draw executor, binds and pass)
-enum { GR_S2_TIERS = 2 };
+//   tier applied>; 0 none: the recording only, loader.c). Tier 1: pal_* (nn::gfx 19's CommandBufferImpl methods); 2: pale_* (Game Freak's draw executor, binds and pass);
+//   3: palg_* (nn::gfx copies, clears, barriers, render targets)
+enum { GR_S2_TIERS = 3 };
 static int gr_s2_tier(const char *name) {
+    if (!strncmp(name, "palg_", 5)) return 3;
     if (!strncmp(name, "pale_", 5)) return 2;
     if (!strncmp(name, "pal_", 4)) return 1;
     return 99;   // (not yet in a tier: never applied)
@@ -412,7 +414,7 @@ const gr_hook_t *gr_hook_table(int *n, int game) {
         if (!r || strcmp(r, "native")) { LOG("[RED] DM_GR=2 needs DM_RENDERER=native (the game renderer draws on the native renderer): not applied"); *n = 0; return NULL; } }
     int s2lvl = 0;
     if (g == 5) { const char *t = getenv("DM_GR_S2_HOOKS"); s2lvl = t && *t ? atoi(t) : GR_S2_TIERS;
-        LOG("[gr] Switch 2 program: hook tiers up to %d of %d (DM_GR_S2_HOOKS%s; 1 nn::gfx command buffer methods, 2 Game Freak's draw executor, binds and pass begin / clears)",
+        LOG("[gr] Switch 2 program: hook tiers up to %d of %d (DM_GR_S2_HOOKS%s; 1 nn::gfx command buffer methods, 2 Game Freak's draw executor, binds and pass begin / clears, 3 nn::gfx copies, clears, barriers and render targets)",
             s2lvl, GR_S2_TIERS, t && *t ? "" : " unset: all"); }
     const char *off = getenv("DM_GR_OFF");   // (DM_GR_OFF=name,name: those host functions left out, the game's own run; for finding a bad port on the phone)
     for (unsigned i = 0; i < sizeof k_hooks / sizeof k_hooks[0]; i++) {
