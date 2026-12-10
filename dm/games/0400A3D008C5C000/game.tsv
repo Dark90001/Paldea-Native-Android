@@ -50,7 +50,7 @@ android_op_mode	handheld
 touch_zlzr	on
 
 # ---- Setup (from the setup work, branch s2-setup) ----
-# setup_until unpack: the phone's setup (setup_game.py unpack_nup) unpacks and checks the player's .nup, then stops with setup_note instead of running the
-# code rewrite and shader steps, which cannot take this program yet. Remove both lines once patch_nso.py and the Switch 2 shader translator handle it
-setup_until	unpack
+# setup_until code: the setup unpacks the player's .nup and rewrites its code (patch_nso.py takes the Switch 2 main and sdk as they are: 4 min / 53 s on a PC),
+# then leaves the shader steps out and marks the game ready with no shader pack, for boot bring-up. Remove both lines once the Switch 2 shader translator is in
+setup_until	code
 setup_note	the Switch 2 version's code and shaders are not supported by the setup yet

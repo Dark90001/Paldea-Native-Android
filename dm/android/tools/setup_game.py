@@ -528,116 +528,123 @@ def main():
             if os.path.isfile(os.path.join(exefs, m)):
                 run([py, os.path.join(DM, 'tools/patch_nso.py'), os.path.join(exefs, m), pat, m], env=dict(env, DM_PATCH_TARGET='android'))
 
-    if not resumed:
-        step(3)
-        pkg = os.path.join(S, 'shader_pkg'); shutil.rmtree(pkg, ignore_errors=True)
-        # the shaders an earlier run of the game captured (nvn_capture/ in the game dir, android_main.c DM_NVN_CAPTURE) go into the new pack too: the game saves each
-        # one only once, so a pack rebuilt without them would never get them back
-        # Trinity games (Violet: every file of arc/data.trpfs is Oodle-compressed): the scan decodes them with the game's own decoder, dmoodle running the rewritten
-        # modules of step 2, and only the files that hold shaders come back over the pipe (hle_oodle.c DM_OODLE_SERVE=BNSH)
-        if PROFILE.get('shader_oodle', 'off') == 'on':
-            if not os.path.isfile(tool('dmoodle')): raise RuntimeError(f'{NAME} needs the dmoodle tool, which this app build does not have')
-            env.update(DM_OODLE_HOST=tool('dmoodle'), DM_OODLE_MODULES=pat, DM_OODLE_FILTER='BNSH')
-        run([py, os.path.join(DM, 'gfx/tools/shader_split.py'), romfs, main_src or os.path.join(exefs, 'main'), pkg,
-             os.path.join(a.work, 'shader_map.found.tsv'), os.path.join(a.work, 'shader_facts.found.tsv'), os.path.join(a.work, 'shader_pairs.found.tsv')],
-            env=dict(env, DM_NVN_CAPTURE=os.path.join(a.out, 'nvn_capture')))
+    # setup_until code (a bring-up profile: Pokémon Scarlet's Switch 2 program before its shader translator is in): the game is unpacked and its code
+    #   rewritten, the shader steps are left out and the game is marked ready with no shader pack, so its boot can be tried; the engine draws nothing it has no shader for
+    code_only = PROFILE.get('setup_until', '') == 'code'
+    if code_only:
+        for t in ('shader_map.found.tsv', 'shader_facts.found.tsv', 'shader_pairs.found.tsv'): open(os.path.join(a.work, t), 'w').close()
+        chain = 'none'; print('STEP 3/6 shaders left out (setup_until code)', flush=True); log.write('shaders: left out (setup_until code)\n')
+    else:
+        if not resumed:
+            step(3)
+            pkg = os.path.join(S, 'shader_pkg'); shutil.rmtree(pkg, ignore_errors=True)
+            # the shaders an earlier run of the game captured (nvn_capture/ in the game dir, android_main.c DM_NVN_CAPTURE) go into the new pack too: the game saves each
+            # one only once, so a pack rebuilt without them would never get them back
+            # Trinity games (Violet: every file of arc/data.trpfs is Oodle-compressed): the scan decodes them with the game's own decoder, dmoodle running the rewritten
+            # modules of step 2, and only the files that hold shaders come back over the pipe (hle_oodle.c DM_OODLE_SERVE=BNSH)
+            if PROFILE.get('shader_oodle', 'off') == 'on':
+                if not os.path.isfile(tool('dmoodle')): raise RuntimeError(f'{NAME} needs the dmoodle tool, which this app build does not have')
+                env.update(DM_OODLE_HOST=tool('dmoodle'), DM_OODLE_MODULES=pat, DM_OODLE_FILTER='BNSH')
+            run([py, os.path.join(DM, 'gfx/tools/shader_split.py'), romfs, main_src or os.path.join(exefs, 'main'), pkg,
+                 os.path.join(a.work, 'shader_map.found.tsv'), os.path.join(a.work, 'shader_facts.found.tsv'), os.path.join(a.work, 'shader_pairs.found.tsv')],
+                env=dict(env, DM_NVN_CAPTURE=os.path.join(a.out, 'nvn_capture')))
 
-        import json
-        json.dump({'out': a.out, 'game': env.get('DM_GAME'), 'games': games, 'files': files}, open(state, 'w', encoding='utf-8'))
-    step(4)
-    chain = subprocess.run([py, chain_tool('dmsh_chain.py')], capture_output=True, text=True, env=env).stdout.strip()
-    # The other game of the pair already set up with the same translation chain (Scarlet and Violet share every one of their 35,937 shaders; Sword and Shield most of
-    # theirs): its pack is linked (or copied) in, and only the shaders it lacks are translated and merged into it, instead of the hours of translating them all
-    found_keys = {bytes.fromhex(c[3][:16]) for c in (l.rstrip('\n').split('\t') for l in open(os.path.join(a.work, 'shader_map.found.tsv'), encoding='utf-8'))
-                  if len(c) > 3 and len(c[3]) >= 16 and not c[0].startswith('#') and c[0] != 'package'}
-    donor = None
-    for i, g in enumerate(games):
-        d = a.root if i == 0 else os.path.join(a.root, g.upper())
-        dp = os.path.join(d, 'shaders.pak')
-        if os.path.realpath(d) == os.path.realpath(a.out) or not os.path.isfile(dp) or not os.path.isfile(os.path.join(d, 'ready')): continue
-        try: have, pchain = pak_keys(dp)
-        except (OSError, RuntimeError, struct.error): continue
-        if pchain == chain and len(found_keys & have) > len(found_keys) // 2: donor = (dp, have); break
-    if donor:
-        dp, have = donor; missing = sorted(k.hex() for k in found_keys - have)
-        log.write(f'shaders: {len(found_keys) - len(missing)} of {len(found_keys)} taken from {dp}, {len(missing)} to translate\n')
-        print(f'STEP 4/6 translate the shaders (reusing {len(found_keys) - len(missing)} from your other game)', flush=True)
-        target = os.path.join(a.out, 'shaders.pak'); tmp = target + '.part'
-        for f in (tmp, target):
-            if os.path.exists(f): os.remove(f)
-        try: os.link(dp, tmp)   # (no extra space: a later merge into either game writes a new file and leaves the other's alone)
-        except OSError:   # (a link made but reported failed would make the copy below 'the same file': #320)
-            if os.path.lexists(tmp): os.remove(tmp)
-            shutil.copyfile(dp, tmp)
-        if missing:
+            import json
+            json.dump({'out': a.out, 'game': env.get('DM_GAME'), 'games': games, 'files': files}, open(state, 'w', encoding='utf-8'))
+        step(4)
+        chain = subprocess.run([py, chain_tool('dmsh_chain.py')], capture_output=True, text=True, env=env).stdout.strip()
+        # The other game of the pair already set up with the same translation chain (Scarlet and Violet share every one of their 35,937 shaders; Sword and Shield most of
+        # theirs): its pack is linked (or copied) in, and only the shaders it lacks are translated and merged into it, instead of the hours of translating them all
+        found_keys = {bytes.fromhex(c[3][:16]) for c in (l.rstrip('\n').split('\t') for l in open(os.path.join(a.work, 'shader_map.found.tsv'), encoding='utf-8'))
+                      if len(c) > 3 and len(c[3]) >= 16 and not c[0].startswith('#') and c[0] != 'package'}
+        donor = None
+        for i, g in enumerate(games):
+            d = a.root if i == 0 else os.path.join(a.root, g.upper())
+            dp = os.path.join(d, 'shaders.pak')
+            if os.path.realpath(d) == os.path.realpath(a.out) or not os.path.isfile(dp) or not os.path.isfile(os.path.join(d, 'ready')): continue
+            try: have, pchain = pak_keys(dp)
+            except (OSError, RuntimeError, struct.error): continue
+            if pchain == chain and len(found_keys & have) > len(found_keys) // 2: donor = (dp, have); break
+        if donor:
+            dp, have = donor; missing = sorted(k.hex() for k in found_keys - have)
+            log.write(f'shaders: {len(found_keys) - len(missing)} of {len(found_keys)} taken from {dp}, {len(missing)} to translate\n')
+            print(f'STEP 4/6 translate the shaders (reusing {len(found_keys) - len(missing)} from your other game)', flush=True)
+            target = os.path.join(a.out, 'shaders.pak'); tmp = target + '.part'
+            for f in (tmp, target):
+                if os.path.exists(f): os.remove(f)
+            try: os.link(dp, tmp)   # (no extra space: a later merge into either game writes a new file and leaves the other's alone)
+            except OSError:   # (a link made but reported failed would make the copy below 'the same file': #320)
+                if os.path.lexists(tmp): os.remove(tmp)
+                shutil.copyfile(dp, tmp)
+            if missing:
+                vk = os.path.join(S, 'vk', 'b-' + chain); cache = os.path.join(S, 'shader_cache')
+                kept = not resumed and translation_kept(a.work, chain)
+                if kept: log.write('the shaders the last setup of this dump translated are kept: only what is missing is translated\n')
+                if not resumed and not kept: shutil.rmtree(os.path.dirname(vk), ignore_errors=True); shutil.rmtree(cache, ignore_errors=True)
+                os.makedirs(vk, exist_ok=True)
+                gate = os.path.isfile(tool('dmsh_gate')) and os.path.isfile('/proc/meminfo')
+                xenv = dict(XLATE=tool('dmsh_gate'), DM_GATE_EXEC=tool('dmsh_xlate'), DM_GATE_SLOTS=env.get('J', '8'), DM_GATE_DIR=S) if gate else dict(XLATE=tool('dmsh_xlate'))
+                run([py, chain_tool('dmsh_build.py'), pkg, cache, *missing], retry_killed=3,
+                    env=dict(env, DMSH_SPV_ONLY='1', VK_SPV_OUT=vk, **xenv, DMSH_CAS=os.path.join(S, 'cas'), WORK=S,
+                             DMSH_SOURCE_MAP=os.path.join(a.work, 'shader_map.found.tsv'), DMSH_FACTS=os.path.join(a.work, 'shader_facts.found.tsv'),
+                             DMSH_PAIRS=os.path.join(a.work, 'shader_pairs.found.tsv'), MAIN=os.path.join(exefs, 'main')))
+                built = os.path.join(cache, 'b-' + chain)
+                write_translated(a.work, chain)
+                step(5)
+                reflect(vk, built)
+                small = os.path.join(S, 'shaders.new.pak'); run([py, os.path.join(DM, 'android/tools/spv_pak.py'), vk, small])
+                pak_merge(tmp, small); os.remove(small)
+            else: step(5)
+            os.replace(tmp, target)
+        else:
             vk = os.path.join(S, 'vk', 'b-' + chain); cache = os.path.join(S, 'shader_cache')
             kept = not resumed and translation_kept(a.work, chain)
             if kept: log.write('the shaders the last setup of this dump translated are kept: only what is missing is translated\n')
-            if not resumed and not kept: shutil.rmtree(os.path.dirname(vk), ignore_errors=True); shutil.rmtree(cache, ignore_errors=True)
+            if not resumed and not kept:
+                shutil.rmtree(os.path.dirname(vk), ignore_errors=True); shutil.rmtree(cache, ignore_errors=True)
+            if not resumed:
+                for d in glob.glob(os.path.join(S, 'dmsh_*')): shutil.rmtree(d, ignore_errors=True)   # an interrupted run's scratch dir would count toward the progress
             os.makedirs(vk, exist_ok=True)
+            stop = threading.Event(); found = os.path.join(a.work, 'shader_map.found.tsv'); same = {}
+            # each distinct program translated once (distinct_shaders), with DM_SETUP_DEDUP=1 only: OFF by default. It gives the same pack, but a full PC setup of Shield
+            #   (22 translators, 2026-11-22) took 75 min with it against 7 min without, twice in either order; why the shader build is that much slower on the shorter
+            #   map is not known yet. Every shader is translated for itself, as before, until that is found
+            if os.environ.get('DM_SETUP_DEDUP', '0') == '1':
+                uniq = os.path.join(a.work, 'shader_map.distinct.tsv')
+                try:
+                    over = PROFILE.table('msl_override')
+                    same = distinct_shaders(found, pkg, [str(PROFILE.table('shader_facts.tsv')), os.path.join(a.work, 'shader_facts.found.tsv')],
+                                            {f.name[:-len('_b.metal')] for f in over.glob('*_b.metal')} if over.is_dir() else set(), uniq)
+                except (OSError, ValueError) as e: log.write(f'shaders: the repeats could not be found ({e}): every shader is translated\n'); same = {}
+                if same: log.write(f'shaders: {len(same)} are repeats of another one, {len(found_keys) - len(same)} to translate\n'); log.flush(); found = uniq
+            threading.Thread(target=watch_translation, args=(found, S, os.path.join(cache, 'b-' + chain), stop), daemon=True).start()
+            # the translators go through dmsh_gate when the app has it: each beyond the first starts only while the phone has the memory for it (dmsh_gate.c)
             gate = os.path.isfile(tool('dmsh_gate')) and os.path.isfile('/proc/meminfo')
             xenv = dict(XLATE=tool('dmsh_gate'), DM_GATE_EXEC=tool('dmsh_xlate'), DM_GATE_SLOTS=env.get('J', '8'), DM_GATE_DIR=S) if gate else dict(XLATE=tool('dmsh_xlate'))
-            run([py, chain_tool('dmsh_build.py'), pkg, cache, *missing], retry_killed=3,
+            log.write(f'translators: {env.get("J", "8")} at most, ' + ('started as memory allows (dmsh_gate)\n' if gate else 'all at once (no dmsh_gate)\n'))
+            try: run([py, chain_tool('dmsh_build.py'), pkg, cache], retry_killed=3,
                 env=dict(env, DMSH_SPV_ONLY='1', VK_SPV_OUT=vk, **xenv, DMSH_CAS=os.path.join(S, 'cas'), WORK=S,
-                         DMSH_SOURCE_MAP=os.path.join(a.work, 'shader_map.found.tsv'), DMSH_FACTS=os.path.join(a.work, 'shader_facts.found.tsv'),
-                         DMSH_PAIRS=os.path.join(a.work, 'shader_pairs.found.tsv'), MAIN=os.path.join(exefs, 'main')))
+                         DMSH_SOURCE_MAP=found,
+                         DMSH_FACTS=os.path.join(a.work, 'shader_facts.found.tsv'),
+                         DMSH_PAIRS=os.path.join(a.work, 'shader_pairs.found.tsv'),
+                         MAIN=os.path.join(exefs, 'main')))
+            finally: stop.set()
             built = os.path.join(cache, 'b-' + chain)
+            # No shader came out (every one failed in the shader build, e.g. spirv-cross could not be started): the setup stops here. It used to go on, write a pack
+            #   of 0 shaders over the player's working one and mark the game ready (seen on the Android emulator, 2026-11-21)
+            if not any(f.endswith('.spv') and not f.endswith('.gl.spv') for f in os.listdir(vk)):
+                raise RuntimeError(f'the shader translation produced no shaders (its last lines are in {log.name}); the shader pack was left as it was')
             write_translated(a.work, chain)
+
             step(5)
             reflect(vk, built)
-            small = os.path.join(S, 'shaders.new.pak'); run([py, os.path.join(DM, 'android/tools/spv_pak.py'), vk, small])
-            pak_merge(tmp, small); os.remove(small)
-        else: step(5)
-        os.replace(tmp, target)
-    else:
-        vk = os.path.join(S, 'vk', 'b-' + chain); cache = os.path.join(S, 'shader_cache')
-        kept = not resumed and translation_kept(a.work, chain)
-        if kept: log.write('the shaders the last setup of this dump translated are kept: only what is missing is translated\n')
-        if not resumed and not kept:
-            shutil.rmtree(os.path.dirname(vk), ignore_errors=True); shutil.rmtree(cache, ignore_errors=True)
-        if not resumed:
-            for d in glob.glob(os.path.join(S, 'dmsh_*')): shutil.rmtree(d, ignore_errors=True)   # an interrupted run's scratch dir would count toward the progress
-        os.makedirs(vk, exist_ok=True)
-        stop = threading.Event(); found = os.path.join(a.work, 'shader_map.found.tsv'); same = {}
-        # each distinct program translated once (distinct_shaders), with DM_SETUP_DEDUP=1 only: OFF by default. It gives the same pack, but a full PC setup of Shield
-        #   (22 translators, 2026-11-22) took 75 min with it against 7 min without, twice in either order; why the shader build is that much slower on the shorter
-        #   map is not known yet. Every shader is translated for itself, as before, until that is found
-        if os.environ.get('DM_SETUP_DEDUP', '0') == '1':
-            uniq = os.path.join(a.work, 'shader_map.distinct.tsv')
-            try:
-                over = PROFILE.table('msl_override')
-                same = distinct_shaders(found, pkg, [str(PROFILE.table('shader_facts.tsv')), os.path.join(a.work, 'shader_facts.found.tsv')],
-                                        {f.name[:-len('_b.metal')] for f in over.glob('*_b.metal')} if over.is_dir() else set(), uniq)
-            except (OSError, ValueError) as e: log.write(f'shaders: the repeats could not be found ({e}): every shader is translated\n'); same = {}
-            if same: log.write(f'shaders: {len(same)} are repeats of another one, {len(found_keys) - len(same)} to translate\n'); log.flush(); found = uniq
-        threading.Thread(target=watch_translation, args=(found, S, os.path.join(cache, 'b-' + chain), stop), daemon=True).start()
-        # the translators go through dmsh_gate when the app has it: each beyond the first starts only while the phone has the memory for it (dmsh_gate.c)
-        gate = os.path.isfile(tool('dmsh_gate')) and os.path.isfile('/proc/meminfo')
-        xenv = dict(XLATE=tool('dmsh_gate'), DM_GATE_EXEC=tool('dmsh_xlate'), DM_GATE_SLOTS=env.get('J', '8'), DM_GATE_DIR=S) if gate else dict(XLATE=tool('dmsh_xlate'))
-        log.write(f'translators: {env.get("J", "8")} at most, ' + ('started as memory allows (dmsh_gate)\n' if gate else 'all at once (no dmsh_gate)\n'))
-        try: run([py, chain_tool('dmsh_build.py'), pkg, cache], retry_killed=3,
-            env=dict(env, DMSH_SPV_ONLY='1', VK_SPV_OUT=vk, **xenv, DMSH_CAS=os.path.join(S, 'cas'), WORK=S,
-                     DMSH_SOURCE_MAP=found,
-                     DMSH_FACTS=os.path.join(a.work, 'shader_facts.found.tsv'),
-                     DMSH_PAIRS=os.path.join(a.work, 'shader_pairs.found.tsv'),
-                     MAIN=os.path.join(exefs, 'main')))
-        finally: stop.set()
-        built = os.path.join(cache, 'b-' + chain)
-        # No shader came out (every one failed in the shader build, e.g. spirv-cross could not be started): the setup stops here. It used to go on, write a pack
-        #   of 0 shaders over the player's working one and mark the game ready (seen on the Android emulator, 2026-11-21)
-        if not any(f.endswith('.spv') and not f.endswith('.gl.spv') for f in os.listdir(vk)):
-            raise RuntimeError(f'the shader translation produced no shaders (its last lines are in {log.name}); the shader pack was left as it was')
-        write_translated(a.work, chain)
-
-        step(5)
-        reflect(vk, built)
-        if same: log.write(f'shaders: {share_translated(vk, same)} repeats take their translated shader\'s files\n'); log.flush()
-        # the pack compressed (zlib per shader, the engine inflates each as it loads it: nvn_vk.c pak_blob): about 3.4 times smaller on the phone (Violet 2.9 GB → 0.85 GB, Sword 2.3 → 0.7)
-        raw = os.path.join(S, 'shaders.raw.pak')
-        run([py, os.path.join(DM, 'android/tools/spv_pak.py'), vk, raw])
-        part = os.path.join(a.out, 'shaders.pak.part')   # written beside it, then swapped in: a setup stopped while writing leaves the old pack whole
-        run([py, os.path.join(DM, 'android/tools/spv_pak.py'), '--compress', raw, part]); os.replace(part, os.path.join(a.out, 'shaders.pak'))
-        os.remove(raw)
+            if same: log.write(f'shaders: {share_translated(vk, same)} repeats take their translated shader\'s files\n'); log.flush()
+            # the pack compressed (zlib per shader, the engine inflates each as it loads it: nvn_vk.c pak_blob): about 3.4 times smaller on the phone (Violet 2.9 GB → 0.85 GB, Sword 2.3 → 0.7)
+            raw = os.path.join(S, 'shaders.raw.pak')
+            run([py, os.path.join(DM, 'android/tools/spv_pak.py'), vk, raw])
+            part = os.path.join(a.out, 'shaders.pak.part')   # written beside it, then swapped in: a setup stopped while writing leaves the old pack whole
+            run([py, os.path.join(DM, 'android/tools/spv_pak.py'), '--compress', raw, part]); os.replace(part, os.path.join(a.out, 'shaders.pak'))
+            os.remove(raw)
 
     step(6)
     write_runtime_shader_map(os.path.join(a.work, 'shader_map.found.tsv'),
