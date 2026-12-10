@@ -38,12 +38,12 @@ namespace Ryujinx.Graphics.Shader.Instructions
             }
 
             Operand src = AGpr(x.Ra);
-            Operand active = context.Ballot(Const(IrConsts.True), 0);
+            Operand active = EmitBallot(context, Const(IrConsts.True));
             Operand acc = null;
 
             for (int lane = 0; lane < 32; lane++)
             {
-                Operand v = context.Shuffle(src, Const(lane));
+                Operand v = AWarpShuffle(context, src, Const(lane));
                 Operand r = acc == null ? v : op switch
                 {
                     0 => context.BitwiseAnd(acc, v),
@@ -73,16 +73,16 @@ namespace Ryujinx.Graphics.Shader.Instructions
             AmpereOp x = new(context.CurrOp);
             bool u64 = x.Bit(73), any = x.Bit(79);
             Operand lo = AGpr(x.Ra), hi = u64 ? AGpr(x.Ra + 1) : null;
-            Operand active = context.Ballot(Const(IrConsts.True), 0);
+            Operand active = EmitBallot(context, Const(IrConsts.True));
             Operand same = Const(0);
 
             for (int lane = 0; lane < 32; lane++)
             {
-                Operand eq = context.ICompareEqual(context.Shuffle(lo, Const(lane)), lo);
+                Operand eq = context.ICompareEqual(AWarpShuffle(context, lo, Const(lane)), lo);
 
                 if (u64)
                 {
-                    eq = context.BitwiseAnd(eq, context.ICompareEqual(context.Shuffle(hi, Const(lane)), hi));
+                    eq = context.BitwiseAnd(eq, context.ICompareEqual(AWarpShuffle(context, hi, Const(lane)), hi));
                 }
 
                 same = context.BitwiseOr(same, context.ConditionalSelect(eq, Const(1 << lane), Const(0)));
@@ -111,6 +111,22 @@ namespace Ryujinx.Graphics.Shader.Instructions
         }
 
         private static Operand ALaneId(EmitterContext context) => EmitLoadSubgroupLaneId(context);
+
+        // s2-ampere: a shuffle from lane `lane` (0..31) of this lane's own 32-lane warp. On a host whose subgroup is wider than 32 (Adreno 64 / 128, the translator's
+        // QueryHostSubgroupSize answers 128 for Switch 2 programs) each 32-lane group of the subgroup is one emulated warp, so the index gets the group's base lane.
+        // TensorPass builds LdsmLane / MovmLane in an EmitterContext of its own (no TranslatorContext), so they take `wide` from the caller.
+        private static bool AWide(EmitterContext context) => context.TranslatorContext.GpuAccessor.QueryHostSubgroupSize() > 32;
+
+        private static Operand AWarpShuffle(EmitterContext context, Operand value, Operand lane, bool? wide = null)
+        {
+            if (wide ?? AWide(context))
+            {
+                Operand group = context.BitwiseAnd(context.Load(StorageKind.Input, IoVariable.SubgroupLaneId), Const(~31));
+                lane = context.BitwiseOr(group, lane);
+            }
+
+            return context.Shuffle(value, lane);
+        }
 
         private static Operand AGpr(int r) => r >= RegisterConsts.RegisterZeroIndex ? Const(0) : Register(r, RegisterType.Gpr);
 
@@ -184,7 +200,7 @@ namespace Ryujinx.Graphics.Shader.Instructions
 
                 for (int r = 0; r < aRegs; r++)
                 {
-                    Operand v = context.Shuffle(AGpr(x.Ra + r), src);
+                    Operand v = AWarpShuffle(context, AGpr(x.Ra + r), src);
                     int row = r & 1, kb = (r >> 1) * 8 + 2 * j;
                     a[row, kb] = AHalf(context, v, 0);
                     a[row, kb + 1] = AHalf(context, v, 1);
@@ -204,7 +220,7 @@ namespace Ryujinx.Graphics.Shader.Instructions
 
                     for (int r = 0; r < bRegs; r++)
                     {
-                        Operand v = context.Shuffle(AGpr(x.Rb + r), src);
+                        Operand v = AWarpShuffle(context, AGpr(x.Rb + r), src);
                         int kb = r * 8 + 2 * j;
                         b[c, kb] = AHalf(context, v, 0);
                         b[c, kb + 1] = AHalf(context, v, 1);
@@ -301,7 +317,7 @@ namespace Ryujinx.Graphics.Shader.Instructions
                 {
                     for (int row = 0; row < rows; row++)
                     {
-                        Operand v = context.Shuffle(AGpr(x.Ra + chunk * rows + row), src);
+                        Operand v = AWarpShuffle(context, AGpr(x.Ra + chunk * rows + row), src);
 
                         for (int i = 0; i < 4; i++)
                         {
@@ -322,7 +338,7 @@ namespace Ryujinx.Graphics.Shader.Instructions
 
                     for (int chunk = 0; chunk < chunks; chunk++)
                     {
-                        Operand v = context.Shuffle(AGpr(x.Rb + chunk), src);
+                        Operand v = AWarpShuffle(context, AGpr(x.Rb + chunk), src);
 
                         for (int i = 0; i < 4; i++)
                         {
@@ -404,7 +420,7 @@ namespace Ryujinx.Graphics.Shader.Instructions
             // the optimizer's dead code removal takes an operation whose destination nothing reads as dead, sources included
             for (int m = 0; m < count && x.Rd + m < RegisterConsts.RegisterZeroIndex; m++)
             {
-                Operand result = compute ? context.Add(Instruction.MatrixLoad, Local(), Const(id), Const(mode), addr, Const(m)) : LdsmLane(context, g, t, addr, id, m, mode);
+                Operand result = compute ? context.Add(Instruction.MatrixLoad, Local(), Const(id), Const(mode), addr, Const(m)) : LdsmLane(context, g, t, addr, id, m, mode, AWide(context));
 
                 context.Copy(Register(x.Rd + m, RegisterType.Gpr), result);
             }
@@ -413,11 +429,11 @@ namespace Ryujinx.Graphics.Shader.Instructions
         }
 
         // LDSM per lane: lane L's register of matrix m (g = L / 4, t = L % 4), from the row addresses (bytes in shared memory `id`) the lanes hold in addr
-        public static Operand LdsmLane(EmitterContext context, Operand g, Operand t, Operand addr, int id, int m, int mode)
+        public static Operand LdsmLane(EmitterContext context, Operand g, Operand t, Operand addr, int id, int m, int mode, bool wide)
         {
             if (mode == 0)
             {
-                Operand rowAddr = context.Shuffle(addr, context.IAdd(g, Const(8 * m)));
+                Operand rowAddr = AWarpShuffle(context, addr, context.IAdd(g, Const(8 * m)), wide);
                 Operand byteOffset = context.IAdd(rowAddr, context.ShiftLeft(t, Const(2)));
 
                 return context.Load(StorageKind.SharedMemory, id, context.ShiftRightU32(byteOffset, Const(2)));
@@ -428,7 +444,7 @@ namespace Ryujinx.Graphics.Shader.Instructions
             for (int j = 0; j < 2; j++)
             {
                 Operand row = context.IAdd(context.ShiftLeft(t, Const(1)), Const(j));
-                Operand rowAddr = context.Shuffle(addr, context.IAdd(row, Const(8 * m)));
+                Operand rowAddr = AWarpShuffle(context, addr, context.IAdd(row, Const(8 * m)), wide);
                 Operand byteOffset = context.IAdd(rowAddr, context.ShiftLeft(g, Const(1)));
                 Operand word = context.Load(StorageKind.SharedMemory, id, context.ShiftRightU32(byteOffset, Const(2)));
                 h[j] = context.BitfieldExtractU32(word, context.ShiftLeft(context.BitwiseAnd(byteOffset, Const(2)), Const(3)), Const(16));
@@ -450,7 +466,7 @@ namespace Ryujinx.Graphics.Shader.Instructions
             // nxnative: in a compute shader a MatrixMove (source: the matrix), which TensorPass lowers to the same per-lane code (MovmLane) once it knows whether the HMMAs whose
             // B it is take B from the matrix before the move instead (FlagBMovm: the move is a transpose, which the Metal body's load of B undoes)
             Operand src = AGpr(x.Ra);
-            Operand result = context.TranslatorContext.Definitions.Stage == ShaderStage.Compute ? context.Add(Instruction.MatrixMove, Local(), src) : MovmLane(context, ALaneId(context), src);
+            Operand result = context.TranslatorContext.Definitions.Stage == ShaderStage.Compute ? context.Add(Instruction.MatrixMove, Local(), src) : MovmLane(context, ALaneId(context), src, AWide(context));
 
             if (x.Rd < RegisterConsts.RegisterZeroIndex)
             {
@@ -459,7 +475,7 @@ namespace Ryujinx.Graphics.Shader.Instructions
         }
 
         // MOVM per lane: lane L's register of the transpose of the 8 x 8 matrix the warp holds in src
-        public static Operand MovmLane(EmitterContext context, Operand lane, Operand src)
+        public static Operand MovmLane(EmitterContext context, Operand lane, Operand src, bool wide)
         {
             Operand r = context.ShiftRightU32(lane, Const(2));
             Operand t = context.BitwiseAnd(lane, Const(3));
@@ -469,7 +485,7 @@ namespace Ryujinx.Graphics.Shader.Instructions
             {
                 // out (r, c = 2t + j) = in (c, r): held by lane 4c + r / 2, half r % 2
                 Operand c = context.IAdd(context.ShiftLeft(t, Const(1)), Const(j));
-                Operand v = context.Shuffle(src, context.IAdd(context.ShiftLeft(c, Const(2)), context.ShiftRightU32(r, Const(1))));
+                Operand v = AWarpShuffle(context, src, context.IAdd(context.ShiftLeft(c, Const(2)), context.ShiftRightU32(r, Const(1))), wide);
                 h[j] = context.BitfieldExtractU32(v, context.ShiftLeft(context.BitwiseAnd(r, Const(1)), Const(4)), Const(16));
             }
 

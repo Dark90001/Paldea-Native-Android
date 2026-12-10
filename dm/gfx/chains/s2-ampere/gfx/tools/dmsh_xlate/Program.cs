@@ -186,6 +186,10 @@ static partial class SwshXlate
         //   base instance 0, and GPU-culled draws (Scarlet / Violet: a compute pass writes each object's instance into the record) all drew instance 0 (Paldea Native's
         //   pre-fmz-drawp chain; nx2android #220, seedds/nxnative#563)
         public bool QueryHasConstantBufferDrawParameters() => true;
+        // s2-ampere: the host subgroup size the warp code is written for (job "subgroup_size", dmsh_build.py: 128 for every Switch 2 program). Above 32, the translator's own
+        // emulation treats each 32 lanes of a subgroup as one warp (lane & 31, ballots of the lane's 32-bit group, shuffles within the group), which is right on any
+        // subgroup of 32, 64 or 128 lanes (Adreno 64 / 128, Mali 16 is not covered); 32 writes the warp code straight to the subgroup, as before
+        public int QueryHostSubgroupSize() => _job["subgroup_size"] is JsonNode sg ? (int)sg : 32;
         public bool QueryHostSupportsTextureShadowLod() => true;
         public bool QueryHostSupportsDepthClipControl() => false;   // Metal has no -1..1 clip control; the depth convention is not left to the translator, the rewrite is added per entry point in the MSL (see the file header)
         // Job reduced = true: relaxed precision - the translator marks NoContraction only on operations that must be exact (the default marks all: keeps the bit-exact results of Maxwell's separate rounding, at the cost of many optimization-disabled spvFMul etc. in the MSL)

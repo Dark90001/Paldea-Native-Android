@@ -762,7 +762,9 @@ namespace Ryujinx.Graphics.Shader.Instructions
 
             int handleReg = x.Opcode == 0x3a0 ? 0xff : 0;   // 64..72: the register form's handle
 
-            if ((x.Bits(64, 96) & ~(0xf << 23) & ~(0x7 << 9) & ~handleReg) != 0x0010e000 || x.Bits(59, 61) != 0 || (size != 0 && size != (int)SuatomSize.U64))
+            // s2-ampere: 77..80 (0xf << 13 here) are the memory scope (77..78) and order (79..80) (Mesa NAK sm70 set_mem_order); 0x0010e000 is .SYS (3) with a weak order (1),
+            // Pokémon Scarlet Switch 2's imgui pixel shader (3f474981ab7d7c14, form 01114000) has .GPU (2) .STRONG (2). A Vulkan image atomic is device-scope either way
+            if ((x.Bits(64, 96) & ~(0xf << 23) & ~(0x7 << 9) & ~(0xf << 13) & ~handleReg) != 0x00100000 || x.Bits(59, 61) != 0 || (size != 0 && size != (int)SuatomSize.U64))
             {
                 throw AFail(context, $"SURED form {x.Bits(64, 96):x8}");
             }

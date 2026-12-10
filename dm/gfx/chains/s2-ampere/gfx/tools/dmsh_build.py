@@ -283,6 +283,8 @@ def main_rec(mi, o):
     if g < 0 or mi[o:o + 4] != bytes.fromhex('34127698'): sys.exit(f'[RED] main image @{o:#x} is not the control section of an embedded shader (MAIN={MAIN})')
     return bytes(0x38) + mi[g:o + 0x880]
 
+# s2-ampere: the host subgroup size the warp code is translated for (Program.cs QueryHostSubgroupSize): 128 = each 32 lanes of a subgroup are one warp, right on Adreno's 64 / 128
+SUBGROUP = int(os.environ.get('XLATE_SUBGROUP', '128'))
 # NVN2 (Switch 2, chain generation s2-ampere; after upstream nxnative's dmsh_build.py job_for at d1d5a85c3, MIT). The graphics stages keep NVN's c0 storage buffer tables
 # (0x110 vertex, 0x510 pixel); NVN2 compute lays out its own c0 per shader (control +0xa9..+0xba, QueryAmpereComputeC0Layout: the translator maps its push region to c[24]
 # and its storage table to c0 + 0x10 + 0x10 r, as upstream's DMSH_C0_SSBO_CS for NVN2). finish() hands that base to reflect() as res['ssbo_base']
@@ -307,7 +309,7 @@ def job_for(key, name, rec, w):
         # its c1 segment lies between control +0x40 and +0x44
         if stage in ('ts', 'ms'): SKIP[key] = f'NVN2 {stage} (task / mesh) stage: the Vulkan replay has no mesh shading'; return None, b''
         ctl = rec[ci:]; c1 = dmsh_ampere.c1_segment(ctl, code); code = code[:dmsh_ampere.inst_len(ctl)]
-        extra = {'arch': 'sm86'}
+        extra = {'arch': 'sm86', 'subgroup_size': SUBGROUP}
         if stage == 'vs' and (tf := nvn2_tf(key, ctl)): extra['tf'] = tf
         if stage == 'cs':   # its c0 layout: words of the eight push blocks (+0xa9..+0xb0), entries of the uniform, storage and texture tables (+0xb1..+0xb6, +0xba)
             push = [4 * words for words in ctl[0xa9:0xb1]]
@@ -329,7 +331,7 @@ def job_for(key, name, rec, w):
         code = code[0x100:]
     cp = os.path.join(w, key + '.bin'); open(cp, 'wb').write(code)
     tf = tf_layout(key, rec[ci:]) if stage == 'vs' else None
-    j = {'key': key, 'stage': stage, 'code': cp, 'tex': {}, 'img': {}, 'attr': {}, 'fout': {}, 'c1': c1.hex(), **({'tf': tf} if tf else {}),
+    j = {'key': key, 'stage': stage, 'code': cp, 'tex': {}, 'img': {}, 'attr': {}, 'fout': {}, 'c1': c1.hex(), **({'tf': tf} if tf else {}), 'subgroup_size': SUBGROUP,
          'debug': os.environ.get('XLATE_DEBUG', '1') != '0', 'reduced': os.environ.get('XLATE_REDUCED', '1') == '1'}   # translation options (see dmsh_xlate/Program.cs); relaxed precision is on by default (GPU float last-bit error does not enter game state, whole frame −26% on the second Mac)   # c1: used by the translator to read indirect jump tables
     if key not in FACTS: j['pc_missing'] = True; return j, c1   # not in the answer table: queries use defaults (listed separately in the summary)
     j.update(FACTS[key])
