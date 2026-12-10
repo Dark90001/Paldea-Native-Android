@@ -84,6 +84,8 @@ void load_modules(const char *dir, const char **names, int n);
 void run_module_inits(void);
 void *module_sym(module_t *m, const char *name);
 int dm_sdk_major(void);   // SDK major version from the sdk module's version string (loader.c); 0 = unknown
+int dm_sdk_ounce(void);   // 1 when the sdk module was built for the Switch 2 (its spec string "spec: Ounce", loader.c)
+int dm_sdk_nvn2_item(unsigned item, int *out);   // NVN2's own nvnDeviceGetInteger constant for item, read from the game's sdk (loader.c); 0 = none
 #define DM_SDK_OLD(major) ((major) > 0 && (major) <= 10)   // SDK 10 and older: NVN API 53, the shared-font address points at the TTF itself
 void *guest_sym(const char *name);
 module_t *module_of(const void *p);
