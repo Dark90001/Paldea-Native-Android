@@ -3,6 +3,9 @@
 #include "dm.h"
 // The running game's program ID: DM_PROGRAM_ID=hex (the Android app sets it for the game chosen: one engine runs Pokémon Sword and Shield), else the profile's program_id
 uint64_t dm_program_id(void) { static uint64_t pid; if (!pid) { const char *e = getenv("DM_PROGRAM_ID"); pid = e ? strtoull(e, NULL, 16) : DM_GAME_PROGRAM_ID; } return pid; }
+// The application a save belongs to: the program's own ID, and for a Switch 2 program (0x04 high byte) also the Switch 1 application it upgrades, whose NACP
+//   names that application as the save owner (Pokémon Scarlet's Switch 2 program 0400A3D008C5C000 keeps 0100A3D008C5C000's saves)
+int dm_is_own_app(uint64_t app) { uint64_t p = dm_program_id(); return app == p || (p >> 56 == 0x04 && app == ((p & ~(0xFFull << 56)) | (0x01ull << 56))); }
 #include <sys/mman.h>
 #include <errno.h>
 #include <unistd.h>
