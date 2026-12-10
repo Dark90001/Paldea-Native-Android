@@ -397,9 +397,14 @@ static const gr_hook_m k_hooks[] = {
 };
 // Scarlet's Switch 2 program (game 5): its hooks in tiers, each ported and checked as a group, so a bad tier can be left out on the phone (DM_GR_S2_HOOKS=<highest
 //   tier applied>; 0 none: the recording only, loader.c). Tier 1: pal_* (nn::gfx 19's CommandBufferImpl methods); 2: pale_* (Game Freak's draw executor, binds and pass);
-//   3: palg_* (nn::gfx copies, clears, barriers, render targets)
-enum { GR_S2_TIERS = 3 };
+//   3: palg_* (nn::gfx copies, clears, barriers, render targets); 4: the alpha-test blend binds, the screen copy and paleg_*'s indirect / transform feedback draws
+//   and buffer copies (named: the rest of paleg_* is not ported); 5: palh_* (nn::gfx BufferImpl and the debug labels)
+enum { GR_S2_TIERS = 5 };
 static int gr_s2_tier(const char *name) {
+    static const char *const t4[] = { "palg_blend_alpha", "palg_blend_alpha_cb", "palg_copy_screen", "paleg_copy_buf_buf", "paleg_draw_tf",
+        "paleg_multi_arrays_ind_count", "paleg_multi_elements_ind_count", "paleg_draw_arrays_ind", "paleg_copy_tex_buf" };
+    for (size_t i = 0; i < sizeof t4 / sizeof *t4; i++) if (!strcmp(name, t4[i])) return 4;
+    if (!strncmp(name, "palh_", 5)) return 5;
     if (!strncmp(name, "palg_", 5)) return 3;
     if (!strncmp(name, "pale_", 5)) return 2;
     if (!strncmp(name, "pal_", 4)) return 1;

@@ -108,6 +108,12 @@ PAL_S2_PORTED = {
     # tier 3: nn::gfx copies, clears, barriers, render targets
     'palg_copy_image', 'palg_clear_color', 'palg_clear_depth_stencil', 'palg_downsample', 'palg_barrier', 'palg_barrier_order', 'palg_set_line_width',
     'palg_set_render_targets',
+    # tier 4: the alpha-test blend binds, the screen copy, Game Freak's indirect / transform feedback draws and buffer copy
+    'palg_blend_alpha', 'palg_blend_alpha_cb', 'palg_copy_screen', 'paleg_copy_buf_buf', 'paleg_draw_tf', 'paleg_multi_arrays_ind_count',
+    'paleg_multi_elements_ind_count', 'paleg_draw_arrays_ind', 'paleg_copy_tex_buf',
+    # tier 5: nn::gfx's BufferImpl (init, fini, map, flush, invalidate, address) and the debug labels
+    'palh_pool_label', 'palh_buffer_label', 'palh_sampler_label', 'palh_buffer_init', 'palh_buffer_fini', 'palh_buffer_map', 'palh_buffer_flush',
+    'palh_buffer_invalidate', 'palh_buffer_address',
 }
 PAL_S2_LEAVES = {0x167b98, 0x168224, 0x181054, 0x181068, 0x3df0c4, 0x3df0d8, 0x15b9ba0, 0x15b9bc0, 0x15b9be0, 0x15ba5d0, 0x15ba628, 0x15badac, 0x15badcc, 0x15bb090, 0x2ade554, 0x2adeefc}   # (entries without PACIBSP: leaves, checked by hand in the map)
 # Not mapped (no verified Switch 2 function): left out of the table; see s2/s2_map.tsv and s2/notes.md

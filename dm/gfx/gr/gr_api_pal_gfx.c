@@ -110,8 +110,13 @@ void palg_copy_screen(const uint8_t *a, const uint8_t *b, uint8_t *o) {
     if (s1 == 0.0f && s0 == 0.0f) { dx = cx; dy = (H - ch) - ty; dw = cw; dh = ch; }
     else {
         float sx = s1 / (float)W, sy = s0 / (float)H, t;
-        t = sx * (float)cx; t = t + *(const float *)(b + 0x100); dx = (int32_t)t;
-        t = sy * (float)((H - ch) - ty); t = t + *(const float *)(b + 0x104); dy = (int32_t)t;
+        if (g_gr_game == 5) {   // S2 0xc5e084 / 0xc5e090: FMADD (fused)
+            dx = (int32_t)__builtin_fmaf(sx, (float)cx, *(const float *)(b + 0x100));
+            dy = (int32_t)__builtin_fmaf(sy, (float)((H - ch) - ty), *(const float *)(b + 0x104));
+        } else {
+            t = sx * (float)cx; t = t + *(const float *)(b + 0x100); dx = (int32_t)t;
+            t = sy * (float)((H - ch) - ty); t = t + *(const float *)(b + 0x104); dy = (int32_t)t;
+        }
         dw = (int32_t)(sx * (float)cw); dh = (int32_t)(sy * (float)ch);
     }
     r1[0] = dx; r1[1] = dy; r1[3] = dw; r1[4] = dh;
