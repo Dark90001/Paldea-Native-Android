@@ -1483,6 +1483,7 @@ void load_modules(const char *dir, const char **names, int n) {
     force_init();
     t = now_ns(); for (int i = 0; i < g_nmod; i++) relocate(&g_mod[i]); tr = now_ns() - t;
     force_check();
+    { void gr_after_reloc(void) __attribute__((weak)); if (gr_after_reloc) gr_after_reloc(); }   // (the game renderer's writes into relocated slots: gr_hooks.c)
     galar_ui_hook();   // (the Layout vtable is relocated data: written after relocation)
     { void recomp_init(void); recomp_init(); }   // (DM_RECOMP: the recompiled library, its functions switched in; relocated data is final now)
     { void hlecount_seal(void); hlecount_seal(); }   // DM_HLECOUNT: relocation done, seal the counting stub pages as read-only executable

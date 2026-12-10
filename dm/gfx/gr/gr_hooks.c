@@ -20,7 +20,12 @@ void gr_set_main(uint8_t *base, int game) {
     if (game == 4) *(void **)(void *)(base + 0x46d8da8) = &gr_bufmap_slot;
     // (Switch 2 program: its GOT entry main+0x39be8e8, read from main.bin: it holds main+0x3b097b8, table B's nvnBufferMap variable, as Switch 1's did main+0x475ce48. 9 of
     //   its 20 BufferMap calls go through it; the other 11 load the variable directly, which the game's own filler sets to the host's nvnBufferMap: the same function)
-    if (game == 5) *(void **)(void *)(base + 0x39be8e8) = &gr_bufmap_slot;
+    // (written after relocation, gr_after_reloc: this runs from map_image, before it, and the Switch 2 main's DT_RELR adds the base to what the slot holds: a pointer
+    //   plus the base, 0xe9..., the game's first BufferMap through it a SIGSEGV at main+0xbcdd10 after the language screen, 12-10)
+}
+void gr_after_reloc(void);
+void gr_after_reloc(void) {
+    if (g_gr_main && g_gr_game == 5) *(void **)(void *)(g_gr_main + 0x39be8e8) = &gr_bufmap_slot;
 }
 // Game 5 (Scarlet's Switch 2 program): a Switch 1 4.0.0 main offset -> the Switch 2 main's, from the map (gr_s2_addr.inc, sorted by the Switch 1 offset). The ported
 //   host functions use only rows checked one by one (s2/notes.md, phase 2); one missing is a porting error, so it stops the game rather than call a wrong address
