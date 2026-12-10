@@ -160,6 +160,7 @@ void palf_device_setup(uint8_t *G) {
 // main+0xbcc290 (Q, device): Q+0xc = 0, +0x10 = 0, +0x18 = 1; the device's integers 0x52, 0x55, 0x5c into Q+0, +4, +8
 void palf_device_limits(uint8_t *Q, void *dev) {
     U32(Q, 0xc) = 0; U64(Q, 0x10) = 0; Q[0x18] = 1;
+    if (g_gr_game == 5) { Q[0x19] = 0; U64(Q, 0x20) = 0; }   // (S2 0x4d75c0: STRH #1 at +0x18, a new field +0x20 cleared)
     void (*gi)(void *, int32_t, int32_t *) = NVNCALL(0x475ca48, nvnDeviceGetInteger, void (*)(void *, int32_t, int32_t *));
     gi(dev, 0x52, (int32_t *)Q); gi(dev, 0x55, (int32_t *)(Q + 4)); gi(dev, 0x5c, (int32_t *)(Q + 8));
 }

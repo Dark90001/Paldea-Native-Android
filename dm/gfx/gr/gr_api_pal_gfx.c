@@ -148,7 +148,7 @@ static void palg_alpha_bind(const uint8_t *s, uint8_t *o) {
     uint32_t f = *(const uint32_t *)(s + 0x10);
     const uint8_t *e = *(const uint8_t *const *)(s + 0x18) + (((uint64_t)(f & 3) << 4) + (f & 0x30)) + (uint64_t)((f >> 2) & 3) * 0x14;
     uint8_t *bs = *(uint8_t *const *)(s + 0x40);
-    NVNCALL(PGV_ALPHA_TEST, nvnColorStateSetAlphaTest, void (*)(void *, uint32_t))(bs + 8, ((const uint32_t *)(void *)(g_gr_main + 0x3bbf000))[e[0]]);
+    NVNCALL(PGV_ALPHA_TEST, nvnColorStateSetAlphaTest, void (*)(void *, uint32_t))(bs + 8, ((const uint32_t *)(const void *)GR_RO(0x3bbf000))[e[0]]);
     NVNCALL(PGV_ALPHA_REF, nvnCommandBufferSetAlphaRef, void (*)(void *, float))(PALG_CB(o), *(const float *)(e + 4));
     GR_FN(0xb5b260, void (*)(uint8_t *, void *))(o, *(void *const *)(s + 0x40));
     NVNCALL(PGV_ALPHA_TEST, nvnColorStateSetAlphaTest, void (*)(void *, uint32_t))(*(uint8_t *const *)(s + 0x40) + 8, 8);

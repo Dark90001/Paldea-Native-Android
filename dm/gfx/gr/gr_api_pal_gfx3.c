@@ -439,9 +439,12 @@ void pali_texture_describe(uint8_t *o, uint8_t *out) {
     typedef int32_t (*tq_t)(const void *);
     I32(out, 0x20) = NVNCALL(PIS_TEX_LEVELS, nvnTextureGetLevels, tq_t)(PTR(o, 0x40));
     int32_t s = NVNCALL(PIS_TEX_SAMPLES, nvnTextureGetSamples, tq_t)(PTR(o, 0x40));
-    I32(out, 0x2c) = GR_FN(0x15beaf0, int32_t (*)(int32_t))(s);
+    if (g_gr_game == 5) {   // (S2 0x9298a8 has main+0x15beaf0 inlined: index ror(s - 2, 1), the same table at S2 0x2fe2ec0)
+        uint32_t i = (uint32_t)(s - 2); i = (i >> 1) | (i << 31);
+        I32(out, 0x2c) = i <= 7 ? ((const int32_t *)(const void *)GR_RO(0x3bbf500))[i] : 0;
+    } else I32(out, 0x2c) = GR_FN(0x15beaf0, int32_t (*)(int32_t))(s);
     int32_t t = NVNCALL(PIS_TEX_TARGET, nvnTextureGetTarget, tq_t)(PTR(o, 0x40));
-    I32(out, 0x28) = (uint32_t)t <= 0xa ? ((const int32_t *)RO(0x3c68640))[t] : 2;
+    I32(out, 0x28) = (uint32_t)t <= 0xa ? ((const int32_t *)(const void *)GR_RO(0x3c68640))[t] : 2;
     I32(out, 0x30) = NVNCALL(PIS_TEX_FORMAT, nvnTextureGetFormat, tq_t)(PTR(o, 0x40));
     I32(out, 0x44) = NVNCALL(PIS_TEX_DSMODE, nvnTextureGetDepthStencilMode, tq_t)(PTR(o, 0x40));
     uint64_t st = NVNCALL(PIS_TEX_STRIDE, nvnTextureGetStride, uint64_t (*)(const void *))(PTR(o, 0x40));

@@ -1,7 +1,7 @@
 // generated from s2-work/re/s2_map.tsv (dm/gfx/gr/s2/s2_map.tsv): Scarlet 4.0.0 (Switch 1) main offset -> the Switch 2 program's (build e91d29b57c7d7cb6),
 //   for GR_FN / GR_GFN / globals when g_gr_game == 5. Only high / medium rows; sorted by the Switch 1 offset (bsearch: gr_hooks.c gr_s2_off)
 //   { s1, s2 },   kind, confidence, basis
-    {  0x7a5a40,  0xc4bb18 },   // fn medium call-graph
+    {  0x7a5a40,  0xc4bb18 },   // fn medium byte-verified
     {  0x7d42f0,  0xc7df40 },   // fn medium call-graph
     {  0x7f050c, 0x15ba14c },   // fn medium call-graph
     {  0x7f05b0, 0x15ba1f0 },   // fn high call-graph
@@ -24,7 +24,7 @@
     {  0x7f13a8, 0x15bb22c },   // fn high byte-verified
     {  0x7f13dc, 0x15bb278 },   // fn high byte-verified
     {  0x7f13ec, 0x15bb288 },   // fn high call-graph
-    {  0x7f13fc, 0x15bb298 },   // fn high call-graph
+    {  0x7f13fc, 0x15bb298 },   // fn high byte-verified
     {  0x7f16b4, 0x15bb310 },   // fn high call-graph
     {  0x7f1714, 0x15bb380 },   // fn high call-graph
     {  0x7f1978, 0x15bb5f0 },   // fn high call-graph
@@ -54,6 +54,7 @@
     {  0xb5a258, 0x2ade3c4 },   // fn high byte-verified
     {  0xb5a3d8, 0x2ade480 },   // fn high byte-verified
     {  0xb5b260,    0x1d80 },   // fn high byte-verified
+    {  0xb75660,  0x929a30 },   // fn high byte-verified
     {  0xb769fc,  0x112b80 },   // fn high call-graph
     {  0xb77208,  0x112cb8 },   // fn high call-graph
     {  0xb77408,  0x116f40 },   // fn high call-graph
@@ -92,12 +93,11 @@
     { 0x107f914,  0x3537fc },   // fn medium call-graph
     { 0x12e9970,  0x794d14 },   // fn medium call-graph
     { 0x12e9ac0,  0x794ea0 },   // fn medium call-graph
-    { 0x12ea610, 0x2addf3c },   // fn high call-graph
+    { 0x12ea610, 0x2addf3c },   // fn high byte-verified
     { 0x146e80c,  0x94bb44 },   // patch high byte-verified
     { 0x146e860,  0x94bb98 },   // patch high byte-verified
     { 0x158773c,  0x8f30c8 },   // fn medium call-graph
     { 0x1587960,  0x8f2f34 },   // fn high call-graph
-    { 0x15beaf0,  0x929a30 },   // fn high call-graph
     { 0x260b0c4, 0x2ade354 },   // fn high byte-verified
     { 0x264c794, 0x2adeed0 },   // fn high call-graph
     { 0x264c798, 0x2adeefc },   // fn high call-graph
@@ -130,7 +130,9 @@
     { 0x343e5e0, 0x2ec2590 },   // code-ptr high byte-verified
     { 0x343e6d0, 0x2ec2740 },   // fn high byte-verified
     { 0x3bbf000, 0x2fe3000 },   // rodata medium byte-verified
+    { 0x3bbf500, 0x2fe2ec0 },   // rodata high byte-verified
     { 0x3c2fbb0, 0x308bb90 },   // patch high byte-verified
+    { 0x3c68640, 0x30c79c8 },   // rodata high byte-verified
     { 0x46d8bc0, 0x39b4ce0 },   // patch high byte-verified
     { 0x46d8da8, 0x39be8e8 },   // global high call-graph
     { 0x46e0bd8, 0x39bf050 },   // patch high byte-verified
