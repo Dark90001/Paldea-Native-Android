@@ -119,10 +119,12 @@ int dm_guest_as_contains(uintptr_t a) { uintptr_t b = (uintptr_t)g_as; return g_
 static void *alias_windows_thread(void *arg);
 static void mem_init(void) {
     if (g_as) return;
-    // A Switch 2 program takes its profile's block, alias region and pool as any other. Pokémon Scarlet's Switch 2 nninitStartup asked for 32 GB of address space and
-    // sized GlobalHeap at 8.64 GB, so it once got a 40 GB alias region and a 9 GB pool here; the game then grew to 5.6 GB PSS on the S25+ and thrashed swap. patch_nso.py
-    // now cuts both (main e91d29b5: 3.5 GB of address space, GlobalHeap from the pool) and the sdk's node area (dac74593), so the profile's 3.2 GB app_pool sizes the heap
+    // A Switch 2 program (0x04 high byte) shares the family's Switch 1 profile. Pokémon Scarlet's Switch 2 nninitStartup asks for 32 GB of address space and sizes
+    // GlobalHeap at 8.64 GB, so unpatched modules need a 40 GB alias region and a 9 GB pool (the game then reaches 5.6 GB PSS on the S25+). patch_nso.py's heap cuts
+    // (main e91d29b5, sdk dac74593) let the profile's 3.2 GB pool size it instead, but they still assert in graphics init (sdk+0x17b124): DM_S2_CUT=1 opts into them
     uint64_t alias_sz = DM_GAME_MEM_ALIAS;
+    { uint64_t dm_program_id(void); const char *c = getenv("DM_S2_CUT");
+      if (dm_program_id() >> 56 == 0x04 && !(c && *c == '1')) { g_reserve_sz = 0xA28000000ull; alias_sz = 0xA00000000ull; g_app_pool = 0x240000000ull; } }
     { const char *e = getenv("DM_APP_POOL"); if (e && *e) g_app_pool = strtoull(e, NULL, 0); }
     g_as = mmap(NULL, RESERVE, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
     if (g_as == MAP_FAILED) die("reserve guest AS");
