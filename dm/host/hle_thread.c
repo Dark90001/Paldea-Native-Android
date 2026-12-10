@@ -1130,6 +1130,13 @@ static int svc_thread_impl(int num, uint64_t *regs) {
     return 0;
 }
 
+// A kernel event's read end for a host service to copy to its client (hle_sf.c): it never fires. The write end is kept, so the event lives as long as the process
+uint32_t hle_new_event(uint32_t *write_end) {
+    event_t *e = calloc(1, sizeof *e); if (!e) die("hle_new_event: out of memory"); e->refs = 2;
+    pthread_mutex_lock(&G); uint32_t hw = h_new(O_EVENT_W, e), hr = h_new(O_EVENT_R, e); pthread_mutex_unlock(&G);
+    if (write_end) *write_end = hw;
+    return hr;
+}
 // ---------- SystemEvent of the service layer ----------
 // Real device: the service hands the read end of a kernel event to the client, and the guest waits on it through SDK nn::os. Host: on a guest thread, call the SDK's own
 // CreateSystemEvent(inter-process=true), and the SDK creates the kernel event through SVC 0x45; the write-end handle is recorded, after which any thread (including the host audio thread) can signal it.
