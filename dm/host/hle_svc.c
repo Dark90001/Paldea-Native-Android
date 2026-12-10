@@ -121,7 +121,8 @@ static void mem_init(void) {
     if (g_as) return;
     // A Switch 2 program (0x04 high byte) shares the family's Switch 1 profile. Pokémon Scarlet's Switch 2 nninitStartup asks for 32 GB of address space and sizes
     // GlobalHeap at 8.64 GB, so unpatched modules need a 40 GB alias region and a 9 GB pool (the game then reaches 5.6 GB PSS on the S25+). patch_nso.py's heap cuts
-    // (main e91d29b5, sdk dac74593) let the profile's 3.2 GB pool size it instead, but they still assert in graphics init (sdk+0x17b124): DM_S2_CUT=1 opts into them
+    // (main e91d29b5, sdk dac74593) let the profile's pool size it instead (4.75 GB: at 3.2 / 3.5 GB graphics init asserted, sdk+0x17b124, with the render-target heap ×4,
+    // now ×1 too): DM_S2_CUT=1 opts into the profile's layout until a phone run passes
     uint64_t alias_sz = DM_GAME_MEM_ALIAS;
     { uint64_t dm_program_id(void); const char *c = getenv("DM_S2_CUT");
       if (dm_program_id() >> 56 == 0x04 && !(c && *c == '1')) { g_reserve_sz = 0xA28000000ull; alias_sz = 0xA00000000ull; g_app_pool = 0x240000000ull; } }

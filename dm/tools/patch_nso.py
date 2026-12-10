@@ -156,15 +156,23 @@ CUTS = {
   ],
   # Pokémon Scarlet Switch 2 program 4.0.0 main e91d29b5: nninitStartup (main+0x2c3c070) is the Switch 1 program's (main+0x2b7da90) sized for the Switch 2.
   # - Its allocator setup (main+0x8dfee0 → main+0x8dff28) puts the outer StandardAllocator over 32 GB of address space (Switch 1: 12 GB, main+0x167d54c), probes pool − used
-  #   (allocated and freed), and opens an inner allocator over 0.2 of it (the PC port's 1.83 GB one at a 9 GB pool). 3.5 GB of address space, as Arceus: 3.5 GB + up to 1 GB
-  #   of 1 GB alignment + the 62 MB node area + the sdk's 80 MB region fit Violet's 4.875 GB alias region anywhere, and hold the probe (about 3.15 GB of the 3.2 GB pool).
+  #   (allocated and freed), and opens an inner allocator over 0.2 of it (the PC port's 1.83 GB one at a 9 GB pool). 6 GB of address space (the nearest one-instruction size above
+  #   the profile's 4.75 GB pool): 6 GB + up to 1 GB of 1 GB alignment + the 62 MB node area + the sdk's 80 MB region fit the profile's 7.25 GB alias region anywhere.
+  #   (3.5 GB, the first try, held a 3.2 GB pool, but the Switch 2 program does not fit one: see the graphics heap below.)
   # - GlobalHeap and DebugHeap (main+0x517ffc: a budget over that allocator, nothing taken up front) were sized: GlobalHeap = MemoryInfo.programSize + 0x229200000 (8.64 GB;
   #   Switch 1: + 0xb6800000, 2.85 GB), DebugHeap = the two allocators' allocatable sum − 0x231400000 (Switch 1: − 0xbea00000), so on either console DebugHeap gets about
   #   170 MB and 130 MB sits between them. With the 8.64 GB budget the game grew to 5.6 GB PSS on the S25+ (swap full, 19-20 fps). Now GlobalHeap = sum − 0x10200000 and
-  #   DebugHeap = 0x8000000 (128 MB; 130 MB kept between them): the profile's app_pool alone sizes GlobalHeap, about 2.9 GB at the 3.2 GB pool, as the Switch 1 program
+  #   DebugHeap = 0x8000000 (128 MB; 130 MB kept between them): the profile's app_pool alone sizes GlobalHeap (about 4.4 GB at the 4.75 GB pool)
   #   (sum is computed before GlobalHeap's call now: the ldr of the inner allocatable moves up, x20 holds the reserve, programSize is no longer read)
+  # - The graphics memory heaps (gflib3 branch heaps, main+0x8f312c, made from GlobalHeap; their NVN pools are the driver's memory on the host, so real RAM): the config copy
+  #   (main+0x4cb798; Switch 1 main+0xbc5150) passes the game's memory config +0x18 / +0x20 / +0x28 as their sizes, and the Switch 2 program multiplies the second (pool flags 0xa1,
+  #   compressible: render targets) by 4: 1600 MB on the S25+ (pools 500 + 1600 + 114 MB), where the Switch 1 program takes 400 MB. With a 3.2 or 3.5 GB pool this request
+  #   failed (gflib3 branch_resource.h OnAllocationFailed, main+0x76c → svcBreak at sdk+0x17b124, after "[nr] memory pools: opaque-fd export works"). The multiply goes:
+  #   400 MB, as the Switch 1 program. Even so the Switch 2 program maps about 2.07 GB more than the inner block before graphics init (the same at 3.2 and 9 GB pools), so its
+  #   pool is 4.75 GB, not Violet's 3.2 (the pool is bookkeeping: Android backs only the pages it touches; the inner block is mapped whole but touched as used)
   'e91d29b57c7d7cb6407ff46bdf44957f': [
-    (0x8dff08, '0101c0d2', '0100bcd2', 'StandardAllocator::Initialize(nullptr, size): address space mov x1,#0x800000000 → mov x1,#0xe0000000 (32 GB → 3.5 GB)'),
+    (0x8dff08, '0101c0d2', 'e10761b2', 'StandardAllocator::Initialize(nullptr, size): address space mov x1,#0x800000000 → mov x1,#0x180000000 (32 GB → 6 GB; orr x1,xzr,#imm)'),
+    (0x4cb874, '4af57ed3', '1f2003d5', 'graphics config copy: render-target heap size lsl x10,x10,#2 (×4, 1600 MB) → nop (×1, 400 MB, as the Switch 1 program)'),
     (0x2c3c0e4, '0824a5d2', 'ea2340f9', 'nninitStartup GlobalHeap size: mov x8,#0x29200000 → ldr x10,[sp,#0x40] (the outer allocator\'s allocatable, loaded early)'),
     (0x2c3c0f0, 'ea2340f9', '28010a8b', 'nninitStartup GlobalHeap size: ldr x10,[sp,#0x40] → add x8,x9,x10 (the allocatable sum)'),
     (0x2c3c0f4, '4800c0f2', '1404a2d2', 'nninitStartup GlobalHeap size: movk x8,#2,lsl #32 → mov x20,#0x10200000 (DebugHeap 128 MB + the 130 MB gap)'),
