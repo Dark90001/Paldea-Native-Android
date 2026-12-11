@@ -980,6 +980,12 @@ static uint64_t g_hazards;
 //   targets are GENERAL; memory holds what the last pass stored). Once one has, a later draw or clear that writes them ends the pass first. Scarlet's decals
 //   (fs bcb66d87: texelFetch of depth and stencil at gl_FragCoord) ended a pass each, 26 of 29 hazard ends in the field. DM_GR_DSREAD=0: always ends, as before
 static int dsread_on(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_GR_DSREAD"); v = !(e && !strcmp(e, "0")); } return v; }
+// DM_GR_DSWAR=1 (opt-in, tile GPUs; for an A/B on the phone): a draw that writes depth / stencil after draws of the open pass sampled them no longer ends the pass.
+//   On a tiler the samples read memory, which holds what the pass loaded until it stores, and the writes go to the tile, so the earlier reads saw the loaded values;
+//   a sample after the write still ends the pass (P.dsw). Strict Vulkan forbids sampling a subresource the pass writes as an attachment at all (VUID-vkCmdDraw-None-06538),
+//   and a GPU that draws to memory directly could let the later write land before an earlier sample: so off by default, and never where flicker shows.
+static uint64_t g_dswar_kept;
+static int dswar_on(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_GR_DSWAR"); v = e && !strcmp(e, "1"); } return v; }
 static int draw_writes_ds(const gr_draw_state *S) {
     if (P.hd && S->ds.dt && S->ds.dw) return 1;
     if (P.hs && S->ds.st) { const unsigned op[2][3] = { { S->ds.fail_f, S->ds.zfail_f, S->ds.zpass_f }, { S->ds.fail_b, S->ds.zfail_b, S->ds.zpass_b } };
@@ -1054,12 +1060,15 @@ void gr_vk_hazard_stats(char *b, size_t n) {
     int o = 0; b[0] = 0;
     for (int i = 0; i < 12 && o < (int)n - 64; i++) if (g_hz_why[i]) o += snprintf(b + o, n - (size_t)o, " %s %llu,", w[i], (unsigned long long)g_hz_why[i]);
     if (g_vwar_kept && o < (int)n - 64) o += snprintf(b + o, n - (size_t)o, " (vertex writers left in the pass: %llu)", (unsigned long long)g_vwar_kept);
-    g_vwar_kept = 0; memset(g_hz_why, 0, sizeof g_hz_why);
+    if (g_dswar_kept && o < (int)n - 64) o += snprintf(b + o, n - (size_t)o, " (depth / stencil writes kept after samples, DM_GR_DSWAR: %llu)", (unsigned long long)g_dswar_kept);
+    g_vwar_kept = 0; g_dswar_kept = 0; memset(g_hz_why, 0, sizeof g_hz_why);
 }
 int gr_vk_hazard(const gr_draw_state *S, const gr_bindings *B) {
     static int m = -1; if (m < 0) { const char *x = getenv("DM_NR_HAZARD"); m = !x ? 2 : !strcmp(x, "0") ? 0 : !strcmp(x, "log") ? 1 : 2; }
     if (!P.open || !m) return 0;
-    if (P.dsr && draw_writes_ds(S) && m == 2) { g_hz_why[0]++; return 1; }   // (the pass samples its depth / stencil: this draw writes them, so it ends first)
+    if (P.dsr && draw_writes_ds(S) && m == 2) {   // (the pass samples its depth / stencil: this draw writes them, so it ends first)
+        if (dswar_on()) { g_dswar_kept++; P.dsr = 0; }   // (DM_GR_DSWAR=1: kept; the earlier samples read memory the pass has not written yet, and any later sample ends it: P.dsw)
+        else { g_hz_why[0]++; return 1; } }
     const prog_t *g[6]; memcpy(g, S->bst, sizeof g); g[5] = NULL;
     nr_prog *pr = nr_prog_get(g); if (!pr) return 0;
     if (g_nfw && fw_draw_breaks(pr, B)) { g_fw_broke++; g_hz_why[1]++; return 1; }   // (DM_GR_CBFWD: it reads a taken copy's destination another way: the copies are made first)
