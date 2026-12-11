@@ -1882,5 +1882,19 @@ NVN_NOPROTO(nvnCommandBufferEvaluateDlss, void, NVNcommandBuffer *c, const dlss_
     NVNcopyRegion sr = { p->base[DLSS_COLOR][0], p->base[DLSS_COLOR][1], 0, iw, ih, 1 };
     NVNcopyRegion dr = { p->base[DLSS_OUTPUT][0], p->base[DLSS_OUTPUT][1], 0, n->b.w, n->b.h, 1 };
     static int once; if (!once++) LOG("[nvn] DLSS evaluation: %dx%d -> %dx%d as a linear scaled copy", iw, ih, n->b.w, n->b.h);
+    {   // (what the game hands DLSS: its jitter, motion-vector scale and history resets; the first 12, then the jitter's range each 1800)
+        static int k; static float jx0 = 1e9f, jx1 = -1e9f, jy0 = 1e9f, jy1 = -1e9f; static int resets;
+        if (p->jitter[0] < jx0) jx0 = p->jitter[0]; if (p->jitter[0] > jx1) jx1 = p->jitter[0]; if (p->jitter[1] < jy0) jy0 = p->jitter[1]; if (p->jitter[1] > jy1) jy1 = p->jitter[1]; resets += p->reset != 0;
+        if (k < 12) LOG("[nvn] DLSS evaluation %d: jitter %.4f %.4f, motion-vector scale %.2f %.2f, pre-exposure %.3f, reset %d, %dx%d at %d,%d -> %dx%d at %d,%d", k, p->jitter[0], p->jitter[1], p->mv[0], p->mv[1],
+            p->pre_exposure, p->reset, iw, ih, p->base[DLSS_COLOR][0], p->base[DLSS_COLOR][1], n->b.w, n->b.h, p->base[DLSS_OUTPUT][0], p->base[DLSS_OUTPUT][1]);
+        if (++k % 1800 == 0) { LOG("[nvn] DLSS: last 1800 evaluations: jitter x %.4f .. %.4f, y %.4f .. %.4f, %d history resets", jx0, jx1, jy0, jy1, resets); jx0 = jy0 = 1e9f; jx1 = jy1 = -1e9f; resets = 0; } }
+    {   // (the native renderer's temporal upscaler stands in: nr_taau.c, through gr's walk; DM_NR_TAAU=0: the copy alone, as before)
+        static int on = -1; if (on < 0) { const char *e = getenv("DM_NR_TAAU"); on = !(e && *e && !atoi(e)); }
+        if (on) { p_dlss *o = REC_SNAP(c, OP_DLSS, p_dlss, 4);
+            o->color = tex_snap(o, SNAP_OFF(p_dlss), 0, p->tex[DLSS_COLOR], 0); o->depth = tex_snap(o, SNAP_OFF(p_dlss), 1, p->tex[DLSS_DEPTH], 0);
+            o->motion = tex_snap(o, SNAP_OFF(p_dlss), 2, p->tex[DLSS_MOTION], 0); o->output = tex_snap(o, SNAP_OFF(p_dlss), 3, p->tex[DLSS_OUTPUT], 0);
+            o->iw = iw; o->ih = ih; o->ow = n->b.w; o->oh = n->b.h;
+            const int k[4] = { DLSS_COLOR, DLSS_DEPTH, DLSS_MOTION, DLSS_OUTPUT }; for (int i = 0; i < 4; i++) { o->base[i][0] = p->base[k[i]][0]; o->base[i][1] = p->base[k[i]][1]; }
+            o->mv[0] = p->mv[0]; o->mv[1] = p->mv[1]; o->jitter[0] = p->jitter[0]; o->jitter[1] = p->jitter[1]; o->pre_exposure = p->pre_exposure; o->reset = p->reset; o->flags = (uint32_t)n->b.flags; } }
     h_nvnCommandBufferCopyTextureToTexture(c, p->tex[DLSS_COLOR], NULL, &sr, p->tex[DLSS_OUTPUT], NULL, &dr, NVN_COPY_FLAGS_LINEAR_FILTER_BIT);
 }

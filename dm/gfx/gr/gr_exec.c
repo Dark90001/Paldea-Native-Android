@@ -562,10 +562,13 @@ static void clear_bound(const p_clear_color *cc, const p_clear_ds *cds) {
     gr_vk_clear(P.sec, &S, cc, cds);
 }
 static long gr_stopat(void) { static long v = -2; if (v == -2) { const char *e = getenv("DM_GR_STOPAT"); v = e ? atol(e) : -1; } return v; }   // (diagnosis: after that many draws nothing more is done, state only: the images as they were then)
+static int g_dlss_done;   // (OP_DLSS run by the temporal upscaler: the fallback copy recorded right after it is left out)
 static void nvn_op(const op_hdr *h, const void *a, int depth, gr_vk_cb *into, int state_only) {
     if (gr_stopat() >= 0 && (long)g_draws >= gr_stopat()) state_only = 1;
     if (nvn_op_state(h->op)) g_dirty = 1;
+    if (h->op != OP_COPY_T2T) g_dlss_done = 0;
     switch (h->op) {
+    case OP_DLSS: if (!state_only && !into) { outside(); g_dlss_done = gr_vk_dlss && gr_vk_dlss(a); } break;   // (a Switch 2 program's DLSS: nr_taau.c)
     case OP_BEGIN: case OP_END: case OP_JUMP: break;
     case OP_CALL: { uint64_t n; memcpy(&n, a, 8); if (!n || depth >= 8) break;
         // (an NVN list kept as a secondary too, with DM_GR_NVN_CACHE: NVN lists carry no recording serial, so only where the caller knows they do not change, as in a
@@ -617,7 +620,7 @@ static void nvn_op(const op_hdr *h, const void *a, int depth, gr_vk_cb *into, in
         outside(); gr_vk_copy_buffer(d, s, n); } break;
     case OP_UPDATE_UB: if (!state_only && !into) { uint64_t d, n; memcpy(&d, a, 8); memcpy(&n, (const uint8_t *)a + 8, 8); outside(); gr_vk_update_buffer(d, n, (const uint8_t *)a + 16); } break;
     case OP_COPY_B2T: case OP_COPY_T2B: if (!state_only && !into) { outside(); gr_vk_copy_b2t(a, &g_row_stride, &g_img_stride, h->op == OP_COPY_T2B); } break;
-    case OP_COPY_T2T: if (!state_only && !into) { if (!(P.open && gr_vk_hoist_copy_ok && gr_vk_hoist_copy_ok(a, g_ncr || pend_any()))) outside(); gr_vk_copy_t2t(a); } break;   // (DM_GR_HOIST: before the pass, gr_vk.c)
+    case OP_COPY_T2T: if (g_dlss_done) { g_dlss_done = 0; break; } if (!state_only && !into) { if (!(P.open && gr_vk_hoist_copy_ok && gr_vk_hoist_copy_ok(a, g_ncr || pend_any()))) outside(); gr_vk_copy_t2t(a); } break;   // (DM_GR_HOIST: before the pass, gr_vk.c)
     case OP_CLEAR_TEX: if (!state_only && !into) { outside(); gr_vk_clear_tex(a); } break;
     default: if (!state_only && !into) { { static int lg = -1; if (lg < 0) lg = getenv("DM_NR_LOGPASS") != NULL; if (lg && P.open) LOG("[gr] NVN op %u ends the pass", (unsigned)h->op); } outside(); gr_vk_nvn_op(h, a); } break;   // (CPU-visible effects)
     }

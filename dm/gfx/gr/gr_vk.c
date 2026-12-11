@@ -1410,6 +1410,7 @@ void gr_vk_copy_b2t(const p_copy_b2t *c, const p_copy_stride *row_s, const p_cop
     nr_exec_copy_b2t(c, row_s ? row_s->stride : 0, img_s ? img_s->stride : 0, to_buffer);
 }
 void gr_vk_copy_t2t(const p_copy_t2t *c) { if (PRI()) nr_exec_copy_t2t(c); }
+int gr_vk_dlss(const p_dlss *d) { extern int nr_exec_dlss(const p_dlss *); return PRI() ? nr_exec_dlss(d) : 0; }
 void gr_vk_clear_tex(const p_clear_tex *c) {
     static int lp2 = -1; if (lp2 < 0) lp2 = getenv("DM_NR_LOGPASS") != NULL;
     if (lp2) NLOG("clear texture %p fmt %#x %ux%u", c->tex ? (const void *)c->tex->mem : NULL, c->tex ? c->tex->d.format : 0, c->tex ? c->tex->d.width : 0, c->tex ? c->tex->d.height : 0);

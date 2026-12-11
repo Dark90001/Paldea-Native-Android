@@ -1226,4 +1226,17 @@ void nr_exec_copy_b2t(const p_copy_b2t *c, int64_t row, int64_t img, int to_buff
     copy_b2t(c, to_buffer); S.copy_stride = r0; S.copy_img_stride = i0;
 }
 void nr_exec_copy_t2t(const p_copy_t2t *c) { copy_t2t(c); }
+// A Switch 2 program's DLSS evaluation (OP_DLSS, gr_exec.c): the temporal upscaler (nr_taau.c) between the game's images; 0: not run (the fallback copy runs)
+int nr_exec_dlss(const p_dlss *d);
+int nr_exec_dlss(const p_dlss *d) {
+    if (!d->color || !d->depth || !d->motion || !d->output) return 0;
+    nr_img *c = nr_img_for(d->color), *z = nr_img_for(d->depth), *m = nr_img_for(d->motion), *o = nr_img_for(d->output);
+    if (!c || !z || !m || !o || !c->img || !z->img || !m->img || !o->img || c->drop || o->drop) return 0;
+    nr_img_ready(c, d->color); nr_img_ready(z, d->depth); nr_img_ready(m, d->motion); nr_img_ready(o, d->output);
+    outside(); VkCommandBuffer cb = CB();
+    if (!nr_taau_run(cb, d, c, z, m, o)) return 0;
+    nr_img_read(c); nr_img_read(z); nr_img_read(m); nr_img_gpu_write(o); nr_img_overwritten(o); o->sgsr_ok = 0;
+    dyn_forget(); g_nr_cbgen++;   // (its own pipeline and set were bound: what nr_exec.c / gr_vk.c knew bound is gone)
+    return 1;
+}
 void nr_exec_clear_tex(const p_clear_tex *c) { clear_tex(c); }

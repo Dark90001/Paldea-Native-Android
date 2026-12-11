@@ -243,6 +243,7 @@ int nr_rp_begin(VkCommandBuffer cb, const VkRenderingInfo *ri, const uint32_t *c
 int nr_rp_begin_fb(VkCommandBuffer cb, const VkRenderingInfo *ri, const uint32_t *cfmt, uint32_t dfmt, uint32_t samples, nr_img *const ax[9],
                    const uint32_t aw[9], const uint32_t ah[9], const uint32_t al[9], VkSubpassContents contents, uint32_t fbw, uint32_t fbh);   // (the framebuffer's size apart: a render area smaller than the targets)
 void nr_rp_end(VkCommandBuffer cb);
+int nr_taau_run(VkCommandBuffer cb, const p_dlss *d, nr_img *c, nr_img *z, nr_img *m, nr_img *o);   // nr_taau.c: a Switch 2 program's DLSS stood in for (1: done)
 void nr_tex_cpu_written(const tex_t *t);
 void nr_tex_init(const tex_t *t);
 void nr_tex_release(tex_t *t);

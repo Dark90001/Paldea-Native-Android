@@ -64,6 +64,7 @@ __attribute__((weak)) int  gr_vk_hazard(const gr_draw_state *st, const gr_bindin
 __attribute__((weak)) void gr_vk_dispatch(const gr_draw_state *st, const gr_bindings *b, const p_dispatch *d);
 __attribute__((weak)) void gr_vk_copy_buffer(uint64_t dst, uint64_t src, uint64_t size);
 __attribute__((weak)) void gr_vk_copy_t2t(const p_copy_t2t *c);
+__attribute__((weak)) int gr_vk_dlss(const p_dlss *d);   // (1: the temporal upscaler ran, nr_taau.c)
 __attribute__((weak)) void gr_vk_copy_b2t(const p_copy_b2t *c, const p_copy_stride *row, const p_copy_stride *image, int to_buffer);
 __attribute__((weak)) void gr_vk_clear_tex(const p_clear_tex *c);
 __attribute__((weak)) void gr_vk_barrier(uint32_t nvn_bits);
