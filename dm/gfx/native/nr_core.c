@@ -631,10 +631,31 @@ void nr_pass_ts_end(VkCommandBuffer cb, uint32_t draws) {
     nrv.vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, s->pq, (uint32_t)s->npq * 2 + 1); s->pl[s->npq].draws = draws; s->npq++; s->pq_open = 0;
 }
 static int ptcmp(const void *a, const void *b) { double x = g_pt[*(const int *)a].sum, y = g_pt[*(const int *)b].sum; return x < y ? 1 : x > y ? -1 : 0; }
+// By shape (DM_NR_PASSGPU=2, and by default for a Switch 2 program): passes summed by size and formats over 300 of the game's frames, per frame. A Switch 2 program
+//   submits ~128 times a frame and gr batches those (gr_exec.c), so a pass's place in its submission says nothing about which pass it is
+static struct { double sum; uint64_t n, draws; uint32_t w, h, cf, df; } g_ps[256]; static int g_nps, g_ps_frames; static uint64_t g_ps_flast;
+static int pscmp(const void *a, const void *b) { double x = g_ps[*(const int *)a].sum, y = g_ps[*(const int *)b].sum; return x < y ? 1 : x > y ? -1 : 0; }
+static int passgpu_shape(void) { static int v = -1; if (v < 0) { extern int g_gr_game __attribute__((weak)); const char *e = getenv("DM_NR_PASSGPU"); v = (e && !strcmp(e, "2")) || (&g_gr_game && g_gr_game == 5); } return v; }
+static void pass_shape(const nr_sub *s, const uint64_t *t, int n) {
+    for (int i = 0; i < n; i++) { double ms = (double)(t[2 * i + 1] - t[2 * i]) * N.props.limits.timestampPeriod / 1e6; if (ms < 0 || ms > 1000) continue;
+        int k = 0; while (k < g_nps && (g_ps[k].w != s->pl[i].w || g_ps[k].h != s->pl[i].h || g_ps[k].cf != s->pl[i].cf || g_ps[k].df != s->pl[i].df)) k++;
+        if (k == g_nps) { if (g_nps == 256) continue; g_nps++; g_ps[k].w = s->pl[i].w; g_ps[k].h = s->pl[i].h; g_ps[k].cf = s->pl[i].cf; g_ps[k].df = s->pl[i].df; }
+        g_ps[k].sum += ms; g_ps[k].n++; g_ps[k].draws += s->pl[i].draws; }
+    if (s->frame != g_ps_flast) { g_ps_flast = s->frame; g_ps_frames++; }
+    if (g_ps_frames < 300) return;
+    int idx[256]; double all = 0; for (int k = 0; k < g_nps; k++) { idx[k] = k; all += g_ps[k].sum; }
+    qsort(idx, (size_t)g_nps, sizeof *idx, pscmp);
+    NLOG("pass GPU times by shape over %d frames: %.2f ms a frame in %d shapes of pass; the costliest:", g_ps_frames, all / g_ps_frames, g_nps);
+    for (int j = 0; j < g_nps && j < 15; j++) { int k = idx[j];
+        NLOG("   %6.2f ms a frame: %5.1f passes of %ux%u colour %u depth %u, %.0f draws each", g_ps[k].sum / g_ps_frames, (double)g_ps[k].n / g_ps_frames, g_ps[k].w, g_ps[k].h, g_ps[k].cf, g_ps[k].df,
+             g_ps[k].n ? (double)g_ps[k].draws / g_ps[k].n : 0.0); }
+    g_nps = 0; g_ps_frames = 0;
+}
 static void pass_time(nr_sub *s) {
     if (!s->pq || !s->npq) return;
     uint64_t t[512]; int n = s->npq; s->npq = 0;
     if (nrv.vkGetQueryPoolResults(N.dev, s->pq, 0, (uint32_t)n * 2, sizeof t, t, 8, VK_QUERY_RESULT_64_BIT)) return;
+    if (passgpu_shape()) { pass_shape(s, t, n); return; }
     for (int i = 0; i < n; i++) { double ms = (double)(t[2 * i + 1] - t[2 * i]) * N.props.limits.timestampPeriod / 1e6; if (ms < 0 || ms > 1000) continue;
         g_pt[i].sum += ms; g_pt[i].n++; g_pt[i].w = s->pl[i].w; g_pt[i].h = s->pl[i].h; g_pt[i].cf = s->pl[i].cf; g_pt[i].df = s->pl[i].df; g_pt[i].draws = s->pl[i].draws; }
     if (++g_pt_subs < 300) return;

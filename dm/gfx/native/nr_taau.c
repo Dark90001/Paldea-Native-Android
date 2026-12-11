@@ -138,6 +138,7 @@ int nr_taau_run(VkCommandBuffer cb, const p_dlss *d, nr_img *c, nr_img *z, nr_im
                      T.alpha, (d->reset || fresh == 2) ? 1.0f : 0.0f, (d->flags & 8) ? 1.0f : 0.0f, T.nohist ? 1.0f : 0.0f };
     if ((z->lw ? z->lw : z->w) != (uint32_t)mlw || (z->lh ? z->lh : z->h) != (uint32_t)mlh) NRED_ONCE(265, "temporal upscaler: depth %ux%u and motion %ux%u differ: depth read at the motion's places", z->lw, z->lh, m->lw, m->lh);
     nr_barrier_all(cb);   // (the inputs were just drawn; the output and the history may still be read by an earlier pass)
+    nr_pass_ts_begin(cb, w, h, (uint32_t)o->fmt, 0);   // (DM_NR_PASSGPU: its GPU time with the passes')
     VkRenderingAttachmentInfo ca[2] = { { .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .imageView = ov, .imageLayout = VK_IMAGE_LAYOUT_GENERAL,
         .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD, .storeOp = VK_ATTACHMENT_STORE_OP_STORE }, { .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .imageView = hwv,
         .imageLayout = VK_IMAGE_LAYOUT_GENERAL, .loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE, .storeOp = VK_ATTACHMENT_STORE_OP_STORE } };   // (load the output: outside the rectangle it keeps what it held)
@@ -151,6 +152,7 @@ int nr_taau_run(VkCommandBuffer cb, const p_dlss *d, nr_img *c, nr_img *z, nr_im
     nrv.vkCmdPushConstants(cb, T.pl, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, pc);
     nrv.vkCmdDraw(cb, 3, 1, 0, 0);
     if (rp) nr_rp_end(cb); else nrv.vkCmdEndRendering(cb);
+    nr_pass_ts_end(cb, 1);
     nr_barrier_all(cb);   // (the game's next pass reads the output)
     T.cur ^= 1;
     if (T.runs++ < 4) NLOG("temporal upscaler: %dx%d (%ux%u image, format %d) -> %ux%u (format %d), jitter %.3f %.3f, motion-vector scale %g %g, depth %s", d->iw, d->ih, c->w, c->h, c->fmt,
