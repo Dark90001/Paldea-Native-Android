@@ -5,8 +5,10 @@
 // output and a 16-bit float history: the current frame sampled without its jitter, the history moved by the game's motion vectors, clipped to the current
 // neighbourhood, blended. Called outside any pass with the submission's command buffer; barriers of its own before and after.
 // Switches: DM_NR_TAAU=0 the copy as before (hle_nvn.c); DM_NR_TAAU_MVSIGN=-1 motion vectors taken the other way; DM_NR_TAAU_ALPHA the current frame's weight (default 0.1); DM_NR_TAAU_JSIGN "sx,sy" the jitter's signs
-//   (default -1,-1: the jitter is where the pixel's sample lies, so a point shows at its place minus the jitter); DM_NR_TAAU_NOHIST=1 the current frame alone
-//   (diagnosis: with the right signs a still scene stays still).
+//   (default 1,1: the jitter moves the picture, a point shows at its place plus the jitter); DM_NR_TAAU_NOHIST=1 the current frame alone (diagnosis).
+// S25+ 12-11, the house from the autosave, 10 shots in a row, luma change over still furniture: the old copy 2.21; history off with signs -1,-1 6.56 (the shake
+//   doubled), 1,1 2.32 (left: each jitter's own aliasing); history on with 1,1 0.32. Walking: motion-vector sign 1 sharp, -1 smeared. Frame time unchanged
+//   (p50 33.4 ms, 0 uneven)
 #include "nr.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,7 +38,7 @@ static int t_base(void) {
     VkPipelineLayoutCreateInfo pli = { .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 1, .pSetLayouts = &T.dsl, .pushConstantRangeCount = 1, .pPushConstantRanges = &pr };
     if (nrv.vkCreatePipelineLayout(N.dev, &pli, NULL, &T.pl)) { T.pl = VK_NULL_HANDLE; goto fail; }
     { const char *e = getenv("DM_NR_TAAU_ALPHA"); T.alpha = e && *e ? (float)atof(e) : 0.1f; if (!(T.alpha > 0.0f) || T.alpha > 1.0f) T.alpha = 0.1f; }
-    { const char *e = getenv("DM_NR_TAAU_JSIGN"); T.js[0] = T.js[1] = -1.0f; if (e && *e) { float a = -1, c = -1; if (sscanf(e, "%f,%f", &a, &c) == 2) { T.js[0] = a; T.js[1] = c; } } }
+    { const char *e = getenv("DM_NR_TAAU_JSIGN"); T.js[0] = T.js[1] = 1.0f; if (e && *e) { float a = 1, c = 1; if (sscanf(e, "%f,%f", &a, &c) == 2) { T.js[0] = a; T.js[1] = c; } } }
     { const char *e = getenv("DM_NR_TAAU_NOHIST"); T.nohist = e && *e && atoi(e); }
     { const char *e = getenv("DM_NR_TAAU_MVSIGN"); T.mvs = e && *e ? (float)atof(e) : 1.0f; }   // (-1: the motion vectors point from the last frame to this one)
     NLOG("DLSS stood in for by the temporal upscaler: current frame weight %.2f, jitter signs %g,%g, motion-vector sign %g%s", T.alpha, T.js[0], T.js[1], T.mvs, T.nohist ? ", no history (DM_NR_TAAU_NOHIST)" : "");
