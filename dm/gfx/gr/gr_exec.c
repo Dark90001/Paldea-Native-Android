@@ -53,19 +53,29 @@ static struct { int on; uint16_t mask; p_set_rt rt; uint64_t merged, draws; } g_
 static void sub_end(void) { if (g_sub.on) { P.rt = g_sub.rt; g_sub.on = 0; } }
 // DM_GR_ENDSTAT (diagnosis): the passes ended in 10 s, by the line that ended them and the size and draw count of their targets: why a target is drawn in many
 //   short passes (each a load and a store of it on a tiler) when it could be one
-static struct { int line, n_col, dep; uint32_t w, h; uint64_t n, draws; } g_es[128]; static int g_nes; static uint64_t g_es_t0;
+static struct { int line, n_col, dep, rel; uint32_t w, h, nw, nh; uint64_t n, draws; } g_es[128]; static int g_nes; static uint64_t g_es_t0;
+//   set_rt's end also counts by what the game binds next (g_es_next: its first target's size and how the two sets relate, 1 the next a subset of the open one
+//   (DM_GR_SUBSET keeps such a pass), 2 the open one a subset of the next, 3 the same depth only, 4 nothing shared)
+static const p_set_rt *g_es_next;
+static int rt_subset(const p_set_rt *s, const p_set_rt *o, uint16_t *mask);
+static int tex_same(const tex_t *a, const tex_t *b);
 static void endstat(int line) {
     static int on = -1; if (on < 0) on = getenv("DM_GR_ENDSTAT") != NULL; if (!on) return;
     const tex_t *t = P.rt.n > 0 && P.rt.color[0] ? P.rt.color[0] : P.rt.depth; uint32_t w = t ? t->d.width : 0, h = t ? t->d.height : 0; int nc = P.rt.n, dep = P.rt.depth != NULL;
-    int k = 0; while (k < g_nes && (g_es[k].line != line || g_es[k].w != w || g_es[k].h != h || g_es[k].n_col != nc || g_es[k].dep != dep)) k++;
-    if (k == g_nes && g_nes < 128) { g_nes++; g_es[k].line = line; g_es[k].w = w; g_es[k].h = h; g_es[k].n_col = nc; g_es[k].dep = dep; g_es[k].n = g_es[k].draws = 0; }
+    uint32_t nw = 0, nh = 0; int rel = 0; const p_set_rt *x = g_es_next; g_es_next = NULL;
+    if (x) { const tex_t *u = x->n > 0 && x->color[0] ? x->color[0] : x->depth; nw = u ? u->d.width : 0; nh = u ? u->d.height : 0; uint16_t m;
+        rel = rt_subset(x, &P.rt, &m) ? 1 : rt_subset(&P.rt, x, &m) ? 2 : x->depth && tex_same(x->depth, P.rt.depth) ? 3 : 4; }
+    int k = 0; while (k < g_nes && (g_es[k].line != line || g_es[k].w != w || g_es[k].h != h || g_es[k].n_col != nc || g_es[k].dep != dep || g_es[k].nw != nw || g_es[k].nh != nh || g_es[k].rel != rel)) k++;
+    if (k == g_nes && g_nes < 128) { g_nes++; g_es[k].line = line; g_es[k].w = w; g_es[k].h = h; g_es[k].n_col = nc; g_es[k].dep = dep; g_es[k].nw = nw; g_es[k].nh = nh; g_es[k].rel = rel; g_es[k].n = g_es[k].draws = 0; }
     if (k < g_nes) { g_es[k].n++; g_es[k].draws += g_draws - g_pdraws0; }
     struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); uint64_t now = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
     if (!g_es_t0) g_es_t0 = now; if (now - g_es_t0 < 10000000000ull) return;
     double sec = (now - g_es_t0) / 1e9; LOG("[gr] passes ended over %.1f s, per 30th of a second, the most first:", sec);
     for (int r = 0; r < 20; r++) { int b = -1; for (int j = 0; j < g_nes; j++) if (g_es[j].n && (b < 0 || g_es[j].n > g_es[b].n)) b = j; if (b < 0) break;
-        LOG("[gr]    %5.1f passes of %ux%u (%d colour%s), %.1f draws each, ended at gr_exec.c:%d", g_es[b].n / sec / 30, g_es[b].w, g_es[b].h, g_es[b].n_col, g_es[b].dep ? " + depth" : "",
-            (double)g_es[b].draws / g_es[b].n, g_es[b].line); g_es[b].n = 0; }
+        { static const char *const rn[5] = { "", ", next a subset", ", next a superset", ", next the same depth only", ", next shares nothing" }; char nx[64] = "";
+          if (g_es[b].rel) snprintf(nx, sizeof nx, " (next %ux%u%s)", g_es[b].nw, g_es[b].nh, rn[g_es[b].rel]);
+          LOG("[gr]    %5.1f passes of %ux%u (%d colour%s), %.1f draws each, ended at gr_exec.c:%d%s", g_es[b].n / sec / 30, g_es[b].w, g_es[b].h, g_es[b].n_col, g_es[b].dep ? " + depth" : "",
+            (double)g_es[b].draws / g_es[b].n, g_es[b].line, nx); } g_es[b].n = 0; }
     g_nes = 0; g_es_t0 = now;
 }
 static void pass_end_at(int line) { if (!P.open) return; { static int lg = -1; if (lg < 0) lg = getenv("DM_NR_LOGPASS") != NULL; if (lg) LOG("[gr] pass ends (gr_exec.c:%d), %llu draws", line, (unsigned long long)(g_draws - g_pdraws0)); } endstat(line); sec_flush(); gr_vk_pass_end(); P.open = 0;
@@ -245,7 +255,7 @@ static void set_rt(const p_set_rt *rt) {   // (the same targets again: the pass 
     if (P.open && P.rt_set && rt_same(rt, &P.rt)) { g_rt_merged++; g_sub.on = 0; return; }   // (DM_GR_SUBSET: the whole set again, every slot written as the game asks)
     if (P.open && P.rt_set && !pend_any() && gr_vk_layer_next && gr_vk_layer_next(rt)) { g_sub.on = 0; P.rt = *rt; g_rt_skip = shadow_skip(rt); return; }   // (DM_GR_LAYERED: another layer of the open layered pass's image)
     { uint16_t m; if (P.open && P.rt_set && subset_on() && !g_rt_skip && rt_subset(rt, &P.rt, &m)) { if (!g_sub.on) g_sub.merged++; g_sub.on = 1; g_sub.mask = m; g_sub.rt = *rt; return; } }
-    pass_end();
+    g_es_next = rt; pass_end(); g_es_next = NULL;
     if (g_rt_skip) { PD.cn = 0; PD.dson = 0; }   // (a skipped shadow map's waiting clears: dropped)
     if (pend_any() && memcmp(rt, &P.rt, sizeof *rt)) pend_to_carry();
     P.rt = *rt; P.rt_set = 1;
