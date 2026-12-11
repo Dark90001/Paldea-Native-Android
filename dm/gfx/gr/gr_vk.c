@@ -505,13 +505,15 @@ int gr_vk_narrow_check(const gr_draw_state *S, const gr_bindings *B) {
     return 0;
 }
 static void gbar_due_out(void) { if (g_gbar && PRI()) gbar_full(PRI()); }   // (the submission's end: what is due, as a full one)
-// gr_exec.c DM_GR_PASSKEEP: the open pass may stay open into the next game submission of the batch, gr_vk_frame_mid left out: nothing between the two (a barrier
-//   due, a texture the CPU wrote to be made ready) needs it ended. Asked at the submission's end and again at the next one's begin
+// gr_exec.c DM_GR_PASSKEEP: the open pass may stay open into the next game submission of the batch when no barrier is due between the two (none is while a pass
+//   is open: its begin did what was due). The textures the CPU wrote are still made ready there (gr_vk_frame_mid_kept): their uploads go into the submission's
+//   pre command buffer (nr_tex.c nr_img_ready, nr_pre_cb), never into the open pass. 0: it may; else why not (1 no pass, 2 deferred, 4 not inline, 8 a barrier due)
 int gr_vk_pass_keep_ok(void);
-int gr_vk_pass_keep_ok(void) {
-    if (!P.open || P.defer || !gr_vk_inline() || g_gbar || !g_nr_sub) return 0;
-    pthread_mutex_lock(&g_cpuw_mu); int n = g_ncpuw; pthread_mutex_unlock(&g_cpuw_mu); return !n;
-}
+int gr_vk_pass_keep_ok(void) { return (!P.open || !g_nr_sub ? 1 : 0) | (P.defer ? 2 : 0) | (!gr_vk_inline() ? 4 : 0) | (g_gbar ? 8 : 0); }
+void gr_vk_frame_mid_kept(void);
+void gr_vk_frame_mid_kept(void) { cpuw_flush(); }
+int gr_vk_cb_is_primary(const gr_vk_cb *c);
+int gr_vk_cb_is_primary(const gr_vk_cb *c) { return c && c->prim; }   // (inline mode's stand-in: the frame's primary itself, nothing to end or run)
 void gr_vk_want_full(void) { if (gnarrow_on()) g_gbar = 1; }   // (after gr_vk_narrow_check said so and the pass ended)
 static void dc_forget(void);   // (the draw state cache, below gr_vk_draw)
 static uint64_t g_gr_draws, g_pass_draws0;   // (draws recorded, for the pass timings' counts)

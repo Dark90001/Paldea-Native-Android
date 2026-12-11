@@ -773,15 +773,17 @@ static int batch_max(void) { static int m = -2; if (m == -2) { const char *e = g
 //   them needs it ended (gr_vk_pass_keep_ok) and no clears wait. Scarlet on Switch 2 draws its 2560x1440 colour and depth targets over ~16 submissions a frame,
 //   ~40 draws each, and each submission's end ended the pass: on a tiler a load and a store of both targets each time (S25+ 12-11: ~300 MB loaded and ~320 MB
 //   stored a frame outdoors). The next submission's first set_rt on the same targets keeps it open (as within a submission); anything else ends it as usual
-static int g_pkept; static uint64_t g_pk_n, g_pk_broke;
+static int g_pkept; static uint64_t g_pk_n, g_pk_broke, g_pk_why[10];   // (why not kept: 0 no next submission, 1 no pass open, 2 a secondary, 3 clears waiting, 4..7 gr_vk_pass_keep_ok's bits)
 static int passkeep_on(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_GR_PASSKEEP"); v = !(e && !strcmp(e, "0")); } return v; }
 static void batch_finish(void) {   // (under g_submit_mu: the batch to the GPU)
     if (g_pkept) { g_pkept = 0; pass_end(); clears_out(); }   // (a kept pass ends before the batch goes: a submission that ran nothing closed it)
     gr_vk_frame_end();
     for (int i = 0; i < g_ntransient; i++) gr_vk_secondary_free(g_transient[i]);
     g_ntransient = 0; g_bopen = 0;
-    static uint64_t nb, ns; nb++; ns += (uint64_t)g_bn; if (nb % 1800 == 0 && batch_max() > 1) { LOG("[gr] batches: %.1f submissions each (last 1800); passes kept open into the next submission %llu, ended at its begin %llu (totals)", ns / 1800.0,
-        (unsigned long long)g_pk_n, (unsigned long long)g_pk_broke); ns = 0; }
+    static uint64_t nb, ns; nb++; ns += (uint64_t)g_bn; if (nb % 1800 == 0 && batch_max() > 1) { LOG("[gr] batches: %.1f submissions each (last 1800); passes kept open into the next submission %llu, ended at its begin %llu; not kept: last of the batch %llu, "
+        "no pass %llu, secondary %llu, clears %llu, gr_vk no pass %llu, deferred %llu, not inline %llu, barrier due %llu (totals)", ns / 1800.0, (unsigned long long)g_pk_n, (unsigned long long)g_pk_broke,
+        (unsigned long long)g_pk_why[0], (unsigned long long)g_pk_why[1], (unsigned long long)g_pk_why[2], (unsigned long long)g_pk_why[3], (unsigned long long)g_pk_why[4], (unsigned long long)g_pk_why[5],
+        (unsigned long long)g_pk_why[6], (unsigned long long)g_pk_why[7]); ns = 0; }
     g_bn = 0;
 }
 void gr_exec_batch_hint(int more);
@@ -820,8 +822,8 @@ void gr_exec_submit(const gr_list *l) {
 }
 static void submit_locked(const gr_list *l, const uint8_t *nvn) {   // (a gr list, or an NVN command list: SiGfx's own, submitted through an nn::gfx object)
     static int init; if (!init++) state_reset();
-    if (g_bopen) { if (g_pkept && !(gr_vk_pass_keep_ok && gr_vk_pass_keep_ok())) { g_pkept = 0; pass_end(); clears_out(); g_pk_broke++; }   // (DM_GR_PASSKEEP, above)
-                   if (!g_pkept) gr_vk_frame_mid(); }
+    if (g_bopen) { if (g_pkept && gr_vk_pass_keep_ok() != 0) { g_pkept = 0; pass_end(); clears_out(); g_pk_broke++; }   // (DM_GR_PASSKEEP, above)
+                   if (!g_pkept) gr_vk_frame_mid(); else gr_vk_frame_mid_kept(); }
     else { gr_vk_frame_begin(); g_bn = 0; g_bt0 = bnow(); }   // (an open batch, above: into the same Vulkan submission)
     {   // a descriptor ID now holds something else (hle_nvn.c reg_note): the kept secondaries that bound it go (cache_drop_changed); a pool gone: all go
       static uint64_t pseen; int pool_went = g_pool_gen != pseen; pseen = g_pool_gen;
@@ -834,7 +836,13 @@ static void submit_locked(const gr_list *l, const uint8_t *nvn) {   // (a gr lis
     if (l) walk(l, 0, NULL, 0); else walk_nvn(nvn, 0, NULL, 0);
     g_bn++;
     { int m = batch_max(), more = m > 1 && t_batch_more && g_bn < m && bnow() - g_bt0 < 4000000ull;
-      if (more && passkeep_on() && P.open && !P.sec && !g_ncr && !pend_any() && gr_vk_pass_keep_ok && gr_vk_pass_keep_ok()) { g_pkept = 1; g_pk_n++; }
+      int why = -1;
+      if (passkeep_on() && gr_vk_pass_keep_ok && gr_vk_frame_mid_kept) {
+          if (more && P.open && P.sec && gr_vk_cb_is_primary && gr_vk_cb_is_primary(P.sec)) sec_flush();   // (inline mode: the stand-in for the primary goes, the pass stays)
+          int r = !more ? 0 : !P.open ? 1 : P.sec ? 2 : (g_ncr || pend_any()) ? 3 : -1;
+          if (r >= 0) g_pk_why[r]++;
+          else { int kb = gr_vk_pass_keep_ok(); if (!kb) why = 0; else for (int b = 0; b < 4; b++) if (kb >> b & 1) g_pk_why[4 + b]++; } }
+      if (why == 0) { g_pkept = 1; g_pk_n++; }
       else { pass_end(); clears_out(); }
       if (more) g_bopen = 1; else batch_finish(); }
     static uint64_t frames; if (++frames % (g_gr_game == 5 ? 12800 : 300) == 0) LOG("[gr] frame %llu: %llu draws, nested lists: %llu cached hits, %llu built, %llu walked inline; cache emptied %llu times, %llu dropped for a changed descriptor ID (totals); %d kept now",

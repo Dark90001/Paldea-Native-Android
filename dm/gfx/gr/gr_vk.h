@@ -33,7 +33,7 @@ typedef struct gr_vk_cb gr_vk_cb;   // a command buffer the native renderer hand
 __attribute__((weak)) void gr_vk_frame_begin(void);
 __attribute__((weak)) void gr_vk_frame_end(void);
 __attribute__((weak)) void gr_vk_frame_mid(void);   // (gr_exec.c batches)
-__attribute__((weak)) int gr_vk_pass_keep_ok(void);   // (gr_exec.c DM_GR_PASSKEEP)
+__attribute__((weak)) int gr_vk_pass_keep_ok(void); __attribute__((weak)) void gr_vk_frame_mid_kept(void); __attribute__((weak)) int gr_vk_cb_is_primary(const gr_vk_cb *c);   // (gr_exec.c DM_GR_PASSKEEP)
 // Passes (all-secondary on every GPU: Adreno needs a pass's contents to be either inline or secondary, and gr's are secondary)
 __attribute__((weak)) int  gr_vk_pass_begin(const p_set_rt *rt, const p_clear_color *clears, int nclear, const p_clear_ds *clear_ds);
 __attribute__((weak)) void gr_vk_pass_end(void);
