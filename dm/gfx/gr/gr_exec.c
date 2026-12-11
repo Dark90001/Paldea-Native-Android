@@ -76,6 +76,7 @@ static void endstat(int line) {
           if (g_es[b].rel) snprintf(nx, sizeof nx, " (next %ux%u%s)", g_es[b].nw, g_es[b].nh, rn[g_es[b].rel]);
           LOG("[gr]    %5.1f passes of %ux%u (%d colour%s), %.1f draws each, ended at gr_exec.c:%d%s", g_es[b].n / sec / 30, g_es[b].w, g_es[b].h, g_es[b].n_col, g_es[b].dep ? " + depth" : "",
             (double)g_es[b].draws / g_es[b].n, g_es[b].line, nx); } g_es[b].n = 0; }
+    if (gr_vk_hazard_stats) { char hb[600]; gr_vk_hazard_stats(hb, sizeof hb); if (hb[0]) LOG("[gr]    the hazard check's ends (gr_vk_hazard) by why:%s", hb); }
     g_nes = 0; g_es_t0 = now;
 }
 static void pass_end_at(int line) { if (!P.open) return; { static int lg = -1; if (lg < 0) lg = getenv("DM_NR_LOGPASS") != NULL; if (lg) LOG("[gr] pass ends (gr_exec.c:%d), %llu draws", line, (unsigned long long)(g_draws - g_pdraws0)); } endstat(line); sec_flush(); gr_vk_pass_end(); P.open = 0;
