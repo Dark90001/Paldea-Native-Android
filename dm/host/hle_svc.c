@@ -122,13 +122,20 @@ static void mem_init(void) {
     // A Switch 2 program (0x04 high byte) shares the family's Switch 1 profile. Pokémon Scarlet's Switch 2 nninitStartup asks for 32 GB of address space and sizes
     // GlobalHeap at 8.64 GB, so unpatched modules need a 40 GB alias region and a 9 GB pool (the game then reaches 5.6 GB PSS on the S25+). patch_nso.py's heap cuts
     // (main e91d29b5, sdk dac74593) let the profile's pool size it instead (4.75 GB: at 3.2 / 3.5 GB graphics init asserted, sdk+0x17b124, with the render-target heap ×4,
-    // now ×1 too): DM_S2_CUT=1 opts into the profile's layout until a phone run passes
+    // ×2 now). The cut layout is used whenever main carries the cuts (its allocator range at main+0x8dff08 is the 6 GB one; S25+ 12-11: the save loads into the house at
+    // locked 30, PSS 3.9 GB); uncut modules from an older setup keep the 9 GB layout they need. DM_S2_CUT=1 / 0 forces either
     uint64_t alias_sz = DM_GAME_MEM_ALIAS;
     { uint64_t dm_program_id(void); const char *c = getenv("DM_S2_CUT");
       // The build's profile is the family's Switch 1 one (Violet), so dm/games/0400A3D008C5C000/game.tsv's memory lines never reach DM_GAME_MEM_*: the cut layout
       // (7.875 GB block, 7.25 GB alias for the 6 GB allocator range, 4.75 GB pool) is set here. With Violet's 4.875 GB alias nninitStartup aborted (sdk+0x13c5d8, s2c12).
       if (dm_program_id() >> 56 == 0x04) {
-          if (!(c && *c == '1')) { g_reserve_sz = 0xA28000000ull; alias_sz = 0xA00000000ull; g_app_pool = 0x240000000ull; }
+          int cut = 0;
+          if (c && *c) cut = *c == '1';
+          else for (int i = 0; i < g_nmod; i++) {
+              static const uint8_t six_gb[4] = { 0xe1, 0x07, 0x61, 0xb2 };   // orr x1,xzr,#0x180000000 (patch_nso.py, main e91d29b5)
+              if (!strcmp(g_mod[i].name, "main") && !strncmp(g_mod[i].build_id, "e91d29b5", 8) && g_mod[i].size > 0x8dff0c && !memcmp(g_mod[i].base + 0x8dff08, six_gb, 4)) cut = 1; }
+          LOG("[mem] Switch 2 program: %s memory layout (%s)", cut ? "the cut" : "the 9 GB", c && *c ? "DM_S2_CUT" : cut ? "main carries the heap cuts" : "main is not cut");
+          if (!cut) { g_reserve_sz = 0xA28000000ull; alias_sz = 0xA00000000ull; g_app_pool = 0x240000000ull; }
           else { g_reserve_sz = 0x1F8000000ull; alias_sz = 0x1D0000000ull; g_app_pool = 0x130000000ull; } } }
     { const char *e = getenv("DM_APP_POOL"); if (e && *e) g_app_pool = strtoull(e, NULL, 0); }
     g_as = mmap(NULL, RESERVE, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);

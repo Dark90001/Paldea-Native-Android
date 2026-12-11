@@ -167,12 +167,13 @@ CUTS = {
   # - The graphics memory heaps (gflib3 branch heaps, main+0x8f312c, made from GlobalHeap; their NVN pools are the driver's memory on the host, so real RAM): the config copy
   #   (main+0x4cb798; Switch 1 main+0xbc5150) passes the game's memory config +0x18 / +0x20 / +0x28 as their sizes, and the Switch 2 program multiplies the second (pool flags 0xa1,
   #   compressible: render targets) by 4: 1600 MB on the S25+ (pools 500 + 1600 + 114 MB), where the Switch 1 program takes 400 MB. With a 3.2 or 3.5 GB pool this request
-  #   failed (gflib3 branch_resource.h OnAllocationFailed, main+0x76c → svcBreak at sdk+0x17b124, after "[nr] memory pools: opaque-fd export works"). The multiply goes:
-  #   400 MB, as the Switch 1 program. Even so the Switch 2 program maps about 2.07 GB more than the inner block before graphics init (the same at 3.2 and 9 GB pools), so its
+  #   failed (gflib3 branch_resource.h OnAllocationFailed, main+0x76c → svcBreak at sdk+0x17b124, after "[nr] memory pools: opaque-fd export works"). The multiply is
+  #   ×2 (800 MB): at ×1 (400 MB, as the Switch 1 program) a 1920x1024 RGBA8 target (0x780000) failed in that heap and main+0x353080 read through the null it returned
+  #   (S25+ 12-11, s2c13b); at ×2 the save loads into the house at locked 30, app PSS 3.9 GB (5.6 GB at ×4 with the 8.64 GB budget). Even so the Switch 2 program maps about 2.07 GB more than the inner block before graphics init (the same at 3.2 and 9 GB pools), so its
   #   pool is 4.75 GB, not Violet's 3.2 (the pool is bookkeeping: Android backs only the pages it touches; the inner block is mapped whole but touched as used)
   'e91d29b57c7d7cb6407ff46bdf44957f': [
     (0x8dff08, '0101c0d2', 'e10761b2', 'StandardAllocator::Initialize(nullptr, size): address space mov x1,#0x800000000 → mov x1,#0x180000000 (32 GB → 6 GB; orr x1,xzr,#imm)'),
-    (0x4cb874, '4af57ed3', '1f2003d5', 'graphics config copy: render-target heap size lsl x10,x10,#2 (×4, 1600 MB) → nop (×1, 400 MB, as the Switch 1 program)'),
+    (0x4cb874, '4af57ed3', '4af97fd3', 'graphics config copy: render-target heap size lsl x10,x10,#2 (×4, 1600 MB) → lsl x10,x10,#1 (×2, 800 MB; ×1 ran out at a 1920x1024 target)'),
     (0x2c3c0e4, '0824a5d2', 'ea2340f9', 'nninitStartup GlobalHeap size: mov x8,#0x29200000 → ldr x10,[sp,#0x40] (the outer allocator\'s allocatable, loaded early)'),
     (0x2c3c0f0, 'ea2340f9', '28010a8b', 'nninitStartup GlobalHeap size: ldr x10,[sp,#0x40] → add x8,x9,x10 (the allocatable sum)'),
     (0x2c3c0f4, '4800c0f2', '1404a2d2', 'nninitStartup GlobalHeap size: movk x8,#2,lsl #32 → mov x20,#0x10200000 (DebugHeap 128 MB + the 130 MB gap)'),

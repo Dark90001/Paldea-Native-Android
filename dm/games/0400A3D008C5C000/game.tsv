@@ -29,9 +29,9 @@ zip_store	.trpfs:.trpfd:.bnk:.wem:.pck:.mp4:.metallib
 # ---- Memory ----
 # The Switch 2 nninitStartup (main+0x2c3c070) asked for 32 GB of address space and opened GlobalHeap with programSize + 8.64 GB (DebugHeap: the rest less 8.77 GB); with the
 # 9 GB pool the host once gave it, the game reached 5.6 GB PSS and thrashed swap. dm/tools/patch_nso.py cuts them (main e91d29b5: 6 GB of address space, GlobalHeap =
-# allocatable − 258 MB, DebugHeap 128 MB), its render-target heap ×4 (1600 → 400 MB, as the Switch 1 program) and the sdk's node area (dac74593), so this pool alone sizes
+# allocatable − 258 MB, DebugHeap 128 MB), its render-target heap ×4 → ×2 (1600 → 800 MB; ×1 ran out) and the sdk's node area (dac74593), so this pool alone sizes
 # the heap. Violet's 3.2 GB pool is too small for the Switch 2 program: before graphics init it maps about 2.07 GB besides the inner allocator's block (0.2 of the pool), and
-# at 3.2 / 3.5 GB its graphics heaps failed (svcBreak, sdk+0x17b124). 4.75 GB holds the block + 2.07 GB + graphics heaps (500 + 400 + 114 MB) with room to grow; the pool is
+# at 3.2 / 3.5 GB its graphics heaps failed (svcBreak, sdk+0x17b124). 4.75 GB holds the block + 2.07 GB + graphics heaps (500 + 800 + 114 MB) with room to grow; the pool is
 # bookkeeping, Android backs only touched pages. Alias region: 6 GB allocator + 1 GB alignment + node area; block = alias + 640 MB, as Violet's. NPDM: 16 MB system resource,
 # 1 MB main thread stack
 mem_reserve	0x1F8000000
