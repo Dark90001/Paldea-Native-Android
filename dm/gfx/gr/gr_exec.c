@@ -737,11 +737,34 @@ void gr_pipes_gone(void) { atomic_fetch_add(&g_pipe_gen, 1); }
 void gr_pool_del_end(void);
 void gr_pool_del_end(void) { pthread_mutex_unlock(&g_submit_mu); }
 static void submit_locked(const gr_list *l, const uint8_t *nvn);
+// ---------- Batches (DM_GR_BATCH; on for a Switch 2 program): the game's submissions that follow each other in the replay queue go to the GPU as one Vulkan
+//   submission. Scarlet's Switch 2 program submits ~128 times a frame, a few draws each (S25+ 12-11: 133 gr submissions a frame, 0.2 ms each, the replay thread
+//   33-46 ms a frame outdoors, its GPU 19-26 ms): each was a command buffer begun, ended and submitted, and with 4 ring slots the 5th waited for the GPU to finish
+//   the 1st. The replay thread (nvn_rq.h rq_main) says whether the next queued item is a submission too (gr_exec_batch_hint); the batch stays open only then,
+//   so a fence, a present, the registrations or an empty queue always find it sent (gr_exec_batch_close). Open, the replay thread keeps g_submit_mu: a pool's
+//   deletion (gr_pool_del_begin) waits for the batch as it waited for a submission. At most DM_GR_BATCH submissions (default 32) or 4 ms of recording a batch,
+//   so the GPU is not left idle behind a long one. DM_GR_BATCH=0: off
+static __thread int t_batch_more, t_batch_held;   // (the replay thread: the next queued item is a submission; this thread holds g_submit_mu for an open batch)
+static int g_bopen, g_bn; static uint64_t g_bt0;   // (under g_submit_mu)
+static uint64_t bnow(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec; }
+static int batch_max(void) { static int m = -2; if (m == -2) { const char *e = getenv("DM_GR_BATCH"); m = e && *e ? atoi(e) : g_gr_game == 5 ? 32 : 0; if (m < 0) m = 0;
+    if (m > 1) LOG("[gr] batches: up to %d of the game's submissions in one Vulkan submission (DM_GR_BATCH %s)", m, e && *e ? e : "Auto: a Switch 2 program"); } return m; }
+static void batch_finish(void) {   // (under g_submit_mu: the batch to the GPU)
+    gr_vk_frame_end();
+    for (int i = 0; i < g_ntransient; i++) gr_vk_secondary_free(g_transient[i]);
+    g_ntransient = 0; g_bopen = 0;
+    static uint64_t nb, ns; nb++; ns += (uint64_t)g_bn; if (nb % 1800 == 0 && batch_max() > 1) { LOG("[gr] batches: %.1f submissions each (last 1800)", ns / 1800.0); ns = 0; }
+    g_bn = 0;
+}
+void gr_exec_batch_hint(int more);
+void gr_exec_batch_hint(int more) { t_batch_more = more; }
+void gr_exec_batch_close(void);
+void gr_exec_batch_close(void) { if (!t_batch_held) return; batch_finish(); t_batch_held = 0; pthread_mutex_unlock(&g_submit_mu); }
 void gr_exec_submit(const gr_list *l) {
     if (!gr_vk_frame_begin || !gr_vk_draw) { static int once; if (!once++) LOG("[RED] DM_GR=2: no Vulkan side yet (gr_vk.c / nr_gr.h): the frame's list of %u commands, %u draws, is dropped", l->ncmd, l->ndraw); return; }
     { static int nx = -1; if (nx < 0) nx = getenv("DM_GR_NOEXEC") != NULL; if (nx) return; }   // (diagnosis: recorded through gr, never run: does a problem come from the recording or the execution?)
     struct timespec t0, t1, t2; clock_gettime(CLOCK_MONOTONIC, &t0);
-    pthread_mutex_lock(&g_submit_mu);
+    if (!t_batch_held) pthread_mutex_lock(&g_submit_mu);   // (an open batch, above: this thread holds it already)
     clock_gettime(CLOCK_MONOTONIC, &t1);
     { static int tids[8], nt; int me = (int)gettid(), seen = 0; for (int i = 0; i < nt; i++) seen |= tids[i] == me;   // (each thread that submits, once: is the frame's work submitted from more than one?)
       if (!seen && nt < 8) { tids[nt++] = me; LOG("[gr] submissions from thread %d (%d so far)", me, nt); } }
@@ -765,11 +788,11 @@ void gr_exec_submit(const gr_list *l) {
                               every, ns_run / (every * 1e6), ns_max / 1e6, ns_wait / (every * 1e6), (unsigned long long)(nd / every), (unsigned long long)(np / every), (unsigned long long)(nb / every));
             n = 0; ns_run = ns_wait = nd = nb = np = ns_max = 0; }
     }
-    pthread_mutex_unlock(&g_submit_mu);
+    t_batch_held = g_bopen; if (!t_batch_held) pthread_mutex_unlock(&g_submit_mu);
 }
 static void submit_locked(const gr_list *l, const uint8_t *nvn) {   // (a gr list, or an NVN command list: SiGfx's own, submitted through an nn::gfx object)
     static int init; if (!init++) state_reset();
-    gr_vk_frame_begin();
+    if (g_bopen) gr_vk_frame_mid(); else { gr_vk_frame_begin(); g_bn = 0; g_bt0 = bnow(); }   // (an open batch, above: into the same Vulkan submission)
     {   // a descriptor ID now holds something else (hle_nvn.c reg_note): the kept secondaries that bound it go (cache_drop_changed); a pool gone: all go
       static uint64_t pseen; int pool_went = g_pool_gen != pseen; pseen = g_pool_gen;
       { static uint64_t gseen; uint64_t g = atomic_load(&g_pipe_gen); if (g != gseen) { gseen = g; pool_went = 1; } }   // (a pool went: as a descriptor change)
@@ -780,9 +803,8 @@ static void submit_locked(const gr_list *l, const uint8_t *nvn) {   // (a gr lis
     P.open = 0; P.sec = NULL; P.sec_draws = 0; PD.cn = PD.dson = 0; g_ncr = 0; g_lastend.valid = 0;
     if (l) walk(l, 0, NULL, 0); else walk_nvn(nvn, 0, NULL, 0);
     pass_end(); clears_out();
-    gr_vk_frame_end();
-    for (int i = 0; i < g_ntransient; i++) gr_vk_secondary_free(g_transient[i]);
-    g_ntransient = 0;
+    g_bn++;
+    { int m = batch_max(); if (m > 1 && t_batch_more && g_bn < m && bnow() - g_bt0 < 4000000ull) g_bopen = 1; else batch_finish(); }
     static uint64_t frames; if (++frames % (g_gr_game == 5 ? 12800 : 300) == 0) LOG("[gr] frame %llu: %llu draws, nested lists: %llu cached hits, %llu built, %llu walked inline; cache emptied %llu times, %llu dropped for a changed descriptor ID (totals); %d kept now",
         (unsigned long long)frames, (unsigned long long)g_draws, (unsigned long long)g_hits, (unsigned long long)g_misses, (unsigned long long)g_inline_calls, (unsigned long long)g_cache_drops, (unsigned long long)g_chg_dropped, g_ncache);
 }
@@ -826,7 +848,9 @@ void gr_exec_nvn_end(void) {
 }
 void gr_exec_submit_nvn(const uint8_t *handle) {
     if (!gr_vk_frame_begin || !gr_vk_draw || !handle) return;
-    pthread_mutex_lock(&g_submit_mu); submit_locked(NULL, handle); pthread_mutex_unlock(&g_submit_mu);
+    if (!t_batch_held) pthread_mutex_lock(&g_submit_mu);
+    submit_locked(NULL, handle);
+    t_batch_held = g_bopen; if (!t_batch_held) pthread_mutex_unlock(&g_submit_mu);
 }
 // the draws gr made so far (hle_nvn.c's load detector counts them with the renderer's: a frame of the game renderer is not a loading screen)
 uint64_t gr_draws_total(void);

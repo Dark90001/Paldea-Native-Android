@@ -185,7 +185,10 @@ static void cpuw_flush(void) {
     if (lost) NRED_ONCE(207, "DM_GR=2: more than 512 textures written by the CPU in a frame: some may show old content in kept secondaries");
 }
 void gr_vk_frame_begin(void) { if (!setup()) return; sweep_dead(); nr_sub_begin(); g_frame_fence = nr_next_fence(); cpuw_flush(); }
-static void gbar_due_out(void); static int gnarrow_on(void); static uint64_t g_gnarrow, g_gbreak;
+static void gbar_due_out(void);
+void gr_vk_frame_mid(void);
+void gr_vk_frame_mid(void) { if (!g_nr_sub) { gr_vk_frame_begin(); return; } gbar_due_out(); cpuw_flush(); }   // (gr_exec.c batches: the next game submission into the same Vulkan one, as a submission's end and begin would see it)
+static int gnarrow_on(void); static uint64_t g_gnarrow, g_gbreak;
 static void tb_log(void);
 void gr_vk_frame_end(void) { if (g_nr_sub) { gbar_due_out(); nr_sub_commit(); } { static int st = -1; if (st < 0) st = getenv("DM_GR_STATS") != NULL; if (st) tb_log(); }
     { static uint64_t f; if (gnarrow_on() && ++f % 1800 == 0) NLOG("[gr] barriers: %llu narrow, %llu passes ended for a vertex-side read", (unsigned long long)g_gnarrow, (unsigned long long)g_gbreak); } }

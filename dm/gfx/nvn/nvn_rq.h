@@ -86,6 +86,7 @@ static void rq_wait(const char *who) {
 static void rq_apply_regs(const rq_reg *r, int n) {
     for (int i = 0; i < n; i++) if (r[i].samp) mtl_reg_samp(r[i].id, &r[i].s); else mtl_reg_tex(r[i].id, r[i].ok ? &r[i].t : NULL, r[i].has_v ? &r[i].v : NULL);
 }
+void gr_exec_batch_hint(int more) __attribute__((weak)); void gr_exec_batch_close(void) __attribute__((weak));   // (DM_GR=2, gr_exec.c: the game's submissions batched)
 static void *rq_main(void *a) { DM_THREAD_NAME("dm-replay"); g_rq_self = 1;
 #ifdef __linux__
     atomic_store(&g_rq_tid, (int)syscall(SYS_gettid));   // (gettid needs _GNU_SOURCE on glibc: the PC test)
@@ -95,9 +96,12 @@ static void *rq_main(void *a) { DM_THREAD_NAME("dm-replay"); g_rq_self = 1;
         pthread_mutex_lock(&g_rq_mu);
         while (g_rq_tail == g_rq_head) pthread_cond_wait(&g_rq_cv, &g_rq_mu);
         rq_item it = g_rq[g_rq_tail % RQ_N];
+        int more = it.kind == RQ_GR && g_rq_tail + 1 < g_rq_head && g_rq[(g_rq_tail + 1) % RQ_N].kind == RQ_GR;   // (gr_exec.c batches: the next is a submission too)
         pthread_mutex_unlock(&g_rq_mu);
+        if (gr_exec_batch_hint) gr_exec_batch_hint(more);
         if (it.kind == RQ_REG) { g_rq_at = "registrations"; rq_apply_regs(it.reg, it.n); free(it.reg); }
         else rq_run(&it);
+        if (!more && gr_exec_batch_close) gr_exec_batch_close();   // (an open batch is sent before anything else runs or the thread sleeps)
         uint64_t f = it.kind == RQ_PRESENT ? rq_fence_now() : 0;
         g_rq_at = "idle";
         pthread_mutex_lock(&g_rq_mu);
