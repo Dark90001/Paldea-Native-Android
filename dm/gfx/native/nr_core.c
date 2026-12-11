@@ -422,6 +422,25 @@ int nr_pool_own_free(void *p) {
     return 1;
 }
 
+// ---------- Render-target pools left bare (a Switch 2 program; DM_NR_RTPOOL_BARE=0 off) ----------
+// A pool the game made CPU_NO_ACCESS and COMPRESSIBLE (NVN flags 0x1 | 0x80, not VIRTUAL 0x200) holds render targets: the CPU never reads or writes it, and the
+// native renderer draws every target into an image of its own (nr_tex.c: "their content is the GPU's", never uploaded from memory). Backing it with the driver's
+// memory (nr_pool_fd.c) commits all of it for nothing: Scarlet's Switch 2 program makes one of 800 MB (flags 0xa1, its render-target heap; S25+ 12-11 pool log).
+// Such a pool is kept in a list instead: no GPU memory, its images still freed with it (nr_pool_del), and a buffer read from it said once (nr_pool_buf)
+#define NBARE 16
+static struct { const void *base; uint64_t size; } g_bare[NBARE]; static int g_nbare;   // (under g_pmu)
+static int bare_on(void) { static int v = -1; if (v < 0) { extern int g_gr_game __attribute__((weak)); const char *e = getenv("DM_NR_RTPOOL_BARE");
+    v = &g_gr_game && g_gr_game == 5 && !(e && *e && !atoi(e)); } return v; }   // (the Switch 2 program only: it runs the native renderer alone; DM_NR_RTPOOL_BARE=0 off)
+int nr_pool_bare(const void *mem, uint64_t size, int flags);
+int nr_pool_bare(const void *mem, uint64_t size, int flags) {   // (hle_nvn.c MemoryPoolInitialize, before mtl_pool_add: 1 = left bare, not added)
+    if (!mem || !size || (flags & 0x281) != 0x81 || !bare_on()) return 0;
+    pthread_mutex_lock(&g_pmu); int ok = g_nbare < NBARE; if (ok) { g_bare[g_nbare].base = mem; g_bare[g_nbare].size = size; g_nbare++; } pthread_mutex_unlock(&g_pmu);
+    if (ok) { pool_tally("render targets (CPU no access, compressible)", "nothing: their images are the renderer's own (DM_NR_RTPOOL_BARE)", size);
+        NLOG("pools: %p, %.1f MB, flags %#x: a render-target pool, left without GPU memory", mem, size / 1048576.0, flags); }
+    return ok;
+}
+static int bare_has(uint64_t addr) { for (int i = 0; i < g_nbare; i++) if (addr - (uint64_t)(uintptr_t)g_bare[i].base < g_bare[i].size) return 1; return 0; }   // (under g_pmu)
+
 void nr_pool_add(const void *mem, uint64_t size) {
     nr_init();
     if (!N.dev || !mem || !size) return;
@@ -458,6 +477,7 @@ void nr_pool_del(const void *mem) {
         else if (g_pools[i].fd == PK_OWN) {}   // (the storage's own block keeps buffer and memory: nr_pool_own_free gives them back)
         else { nrv.vkDestroyBuffer(N.dev, g_pools[i].buf, NULL); nrv.vkFreeMemory(N.dev, g_pools[i].mem, NULL); }
         memmove(g_pools + i, g_pools + i + 1, (g_npools - i - 1) * sizeof *g_pools); g_npools--; break; }
+    if (!gone) for (int i = 0; i < g_nbare; i++) if (g_bare[i].base == mem) { gone = mem; gsize = g_bare[i].size; g_bare[i] = g_bare[--g_nbare]; break; }   // (a bare render-target pool: its images go too)
     pthread_mutex_unlock(&g_pmu);
     if (gone) nr_tex_pool_gone(gone, gsize);   // (after g_pmu: image making takes g_tmu, then g_pmu)
 }
@@ -470,6 +490,7 @@ int nr_pool_buf(uint64_t addr, VkBuffer *b, VkDeviceSize *off, VkDeviceSize *lef
     int ok = hit >= 0 && addr < (uint64_t)(uintptr_t)g_pools[hit].base + g_pools[hit].size;
     if (ok) { const pool_ent *p = &g_pools[hit]; uint64_t o = addr - (uint64_t)(uintptr_t)p->base; *b = p->buf; *off = p->shift + o; if (left) *left = p->size - o;
         t_plast.gen = gen; t_plast.base = (uint64_t)(uintptr_t)p->base; t_plast.size = p->size; t_plast.buf = p->buf; t_plast.shift = p->shift; }
+    if (!ok && g_nbare && bare_has(addr)) NRED_ONCE(rtbare, "a buffer read from a render-target pool left without GPU memory (%#llx): DM_NR_RTPOOL_BARE=0 backs them again", (unsigned long long)addr);
     pthread_mutex_unlock(&g_pmu);
     return ok;
 }
