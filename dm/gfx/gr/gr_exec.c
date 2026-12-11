@@ -51,7 +51,24 @@ static struct { int valid, line; p_set_rt rt; } g_lastend; static struct { int l
 //   P.rt keeps the open pass's (the superset); the game's own set waits in g_sub.rt and becomes P.rt when the pass ends for any reason (a clear in between ends it)
 static struct { int on; uint16_t mask; p_set_rt rt; uint64_t merged, draws; } g_sub;
 static void sub_end(void) { if (g_sub.on) { P.rt = g_sub.rt; g_sub.on = 0; } }
-static void pass_end_at(int line) { if (!P.open) return; { static int lg = -1; if (lg < 0) lg = getenv("DM_NR_LOGPASS") != NULL; if (lg) LOG("[gr] pass ends (gr_exec.c:%d), %llu draws", line, (unsigned long long)(g_draws - g_pdraws0)); } sec_flush(); gr_vk_pass_end(); P.open = 0;
+// DM_GR_ENDSTAT (diagnosis): the passes ended in 10 s, by the line that ended them and the size and draw count of their targets: why a target is drawn in many
+//   short passes (each a load and a store of it on a tiler) when it could be one
+static struct { int line, n_col, dep; uint32_t w, h; uint64_t n, draws; } g_es[128]; static int g_nes; static uint64_t g_es_t0;
+static void endstat(int line) {
+    static int on = -1; if (on < 0) on = getenv("DM_GR_ENDSTAT") != NULL; if (!on) return;
+    const tex_t *t = P.rt.n > 0 && P.rt.color[0] ? P.rt.color[0] : P.rt.depth; uint32_t w = t ? t->d.width : 0, h = t ? t->d.height : 0; int nc = P.rt.n, dep = P.rt.depth != NULL;
+    int k = 0; while (k < g_nes && (g_es[k].line != line || g_es[k].w != w || g_es[k].h != h || g_es[k].n_col != nc || g_es[k].dep != dep)) k++;
+    if (k == g_nes && g_nes < 128) { g_nes++; g_es[k].line = line; g_es[k].w = w; g_es[k].h = h; g_es[k].n_col = nc; g_es[k].dep = dep; g_es[k].n = g_es[k].draws = 0; }
+    if (k < g_nes) { g_es[k].n++; g_es[k].draws += g_draws - g_pdraws0; }
+    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); uint64_t now = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+    if (!g_es_t0) g_es_t0 = now; if (now - g_es_t0 < 10000000000ull) return;
+    double sec = (now - g_es_t0) / 1e9; LOG("[gr] passes ended over %.1f s, per 30th of a second, the most first:", sec);
+    for (int r = 0; r < 20; r++) { int b = -1; for (int j = 0; j < g_nes; j++) if (g_es[j].n && (b < 0 || g_es[j].n > g_es[b].n)) b = j; if (b < 0) break;
+        LOG("[gr]    %5.1f passes of %ux%u (%d colour%s), %.1f draws each, ended at gr_exec.c:%d", g_es[b].n / sec / 30, g_es[b].w, g_es[b].h, g_es[b].n_col, g_es[b].dep ? " + depth" : "",
+            (double)g_es[b].draws / g_es[b].n, g_es[b].line); g_es[b].n = 0; }
+    g_nes = 0; g_es_t0 = now;
+}
+static void pass_end_at(int line) { if (!P.open) return; { static int lg = -1; if (lg < 0) lg = getenv("DM_NR_LOGPASS") != NULL; if (lg) LOG("[gr] pass ends (gr_exec.c:%d), %llu draws", line, (unsigned long long)(g_draws - g_pdraws0)); } endstat(line); sec_flush(); gr_vk_pass_end(); P.open = 0;
     sub_end(); g_lastend.valid = 1; g_lastend.line = line; g_lastend.rt = P.rt; }   // (DM_NR_LOGPASS: the line that ended it; DM_GR_SUBSET: the game's own targets again)
 #define pass_end() pass_end_at(__LINE__)
 static uint64_t hash(const void *p, size_t n, uint64_t h) {   // (8 bytes a step: the state hash runs at every nested call whose entry state changed)
@@ -752,11 +769,19 @@ static int g_bopen, g_bn; static uint64_t g_bt0;   // (under g_submit_mu)
 static uint64_t bnow(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec; }
 static int batch_max(void) { static int m = -2; if (m == -2) { const char *e = getenv("DM_GR_BATCH"); m = e && *e ? atoi(e) : g_gr_game == 5 ? 32 : 0; if (m < 0) m = 0;
     if (m > 1) LOG("[gr] batches: up to %d of the game's submissions in one Vulkan submission (DM_GR_BATCH %s)", m, e && *e ? e : "Auto: a Switch 2 program"); } return m; }
+// DM_GR_PASSKEEP (default on with batches; =0 off): a pass open at a game submission's end stays open into the next submission of the batch when nothing between
+//   them needs it ended (gr_vk_pass_keep_ok) and no clears wait. Scarlet on Switch 2 draws its 2560x1440 colour and depth targets over ~16 submissions a frame,
+//   ~40 draws each, and each submission's end ended the pass: on a tiler a load and a store of both targets each time (S25+ 12-11: ~300 MB loaded and ~320 MB
+//   stored a frame outdoors). The next submission's first set_rt on the same targets keeps it open (as within a submission); anything else ends it as usual
+static int g_pkept; static uint64_t g_pk_n, g_pk_broke;
+static int passkeep_on(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_GR_PASSKEEP"); v = !(e && !strcmp(e, "0")); } return v; }
 static void batch_finish(void) {   // (under g_submit_mu: the batch to the GPU)
+    if (g_pkept) { g_pkept = 0; pass_end(); clears_out(); }   // (a kept pass ends before the batch goes: a submission that ran nothing closed it)
     gr_vk_frame_end();
     for (int i = 0; i < g_ntransient; i++) gr_vk_secondary_free(g_transient[i]);
     g_ntransient = 0; g_bopen = 0;
-    static uint64_t nb, ns; nb++; ns += (uint64_t)g_bn; if (nb % 1800 == 0 && batch_max() > 1) { LOG("[gr] batches: %.1f submissions each (last 1800)", ns / 1800.0); ns = 0; }
+    static uint64_t nb, ns; nb++; ns += (uint64_t)g_bn; if (nb % 1800 == 0 && batch_max() > 1) { LOG("[gr] batches: %.1f submissions each (last 1800); passes kept open into the next submission %llu, ended at its begin %llu (totals)", ns / 1800.0,
+        (unsigned long long)g_pk_n, (unsigned long long)g_pk_broke); ns = 0; }
     g_bn = 0;
 }
 void gr_exec_batch_hint(int more);
@@ -795,7 +820,9 @@ void gr_exec_submit(const gr_list *l) {
 }
 static void submit_locked(const gr_list *l, const uint8_t *nvn) {   // (a gr list, or an NVN command list: SiGfx's own, submitted through an nn::gfx object)
     static int init; if (!init++) state_reset();
-    if (g_bopen) gr_vk_frame_mid(); else { gr_vk_frame_begin(); g_bn = 0; g_bt0 = bnow(); }   // (an open batch, above: into the same Vulkan submission)
+    if (g_bopen) { if (g_pkept && !(gr_vk_pass_keep_ok && gr_vk_pass_keep_ok())) { g_pkept = 0; pass_end(); clears_out(); g_pk_broke++; }   // (DM_GR_PASSKEEP, above)
+                   if (!g_pkept) gr_vk_frame_mid(); }
+    else { gr_vk_frame_begin(); g_bn = 0; g_bt0 = bnow(); }   // (an open batch, above: into the same Vulkan submission)
     {   // a descriptor ID now holds something else (hle_nvn.c reg_note): the kept secondaries that bound it go (cache_drop_changed); a pool gone: all go
       static uint64_t pseen; int pool_went = g_pool_gen != pseen; pseen = g_pool_gen;
       { static uint64_t gseen; uint64_t g = atomic_load(&g_pipe_gen); if (g != gseen) { gseen = g; pool_went = 1; } }   // (a pool went: as a descriptor change)
@@ -803,11 +830,13 @@ static void submit_locked(const gr_list *l, const uint8_t *nvn) {   // (a gr lis
       if (pool_went) { for (int i = 0; i < CH; i++) { cache_ent *e = g_cache[i]; while (e) { cache_ent *nx = e->next; gr_vk_secondary_free(e->cb); free(e); e = nx; } g_cache[i] = NULL; } g_ncache = 0; g_cache_drops++; } }
     if (!(++g_sub_no & 31) || g_ncache > CACHE_MAX) cache_evict();
     g_built_sub = 0;
-    P.open = 0; P.sec = NULL; P.sec_draws = 0; PD.cn = PD.dson = 0; g_ncr = 0; g_lastend.valid = 0;
+    if (!g_pkept) { P.open = 0; P.sec = NULL; P.sec_draws = 0; } PD.cn = PD.dson = 0; g_ncr = 0; g_lastend.valid = 0; g_pkept = 0;   // (a kept pass: open, as left)
     if (l) walk(l, 0, NULL, 0); else walk_nvn(nvn, 0, NULL, 0);
-    pass_end(); clears_out();
     g_bn++;
-    { int m = batch_max(); if (m > 1 && t_batch_more && g_bn < m && bnow() - g_bt0 < 4000000ull) g_bopen = 1; else batch_finish(); }
+    { int m = batch_max(), more = m > 1 && t_batch_more && g_bn < m && bnow() - g_bt0 < 4000000ull;
+      if (more && passkeep_on() && P.open && !P.sec && !g_ncr && !pend_any() && gr_vk_pass_keep_ok && gr_vk_pass_keep_ok()) { g_pkept = 1; g_pk_n++; }
+      else { pass_end(); clears_out(); }
+      if (more) g_bopen = 1; else batch_finish(); }
     static uint64_t frames; if (++frames % (g_gr_game == 5 ? 12800 : 300) == 0) LOG("[gr] frame %llu: %llu draws, nested lists: %llu cached hits, %llu built, %llu walked inline; cache emptied %llu times, %llu dropped for a changed descriptor ID (totals); %d kept now",
         (unsigned long long)frames, (unsigned long long)g_draws, (unsigned long long)g_hits, (unsigned long long)g_misses, (unsigned long long)g_inline_calls, (unsigned long long)g_cache_drops, (unsigned long long)g_chg_dropped, g_ncache);
 }
