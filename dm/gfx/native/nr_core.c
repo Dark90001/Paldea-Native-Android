@@ -624,7 +624,8 @@ void nr_pass_ts_begin(VkCommandBuffer cb, uint32_t w, uint32_t h, uint32_t cf, u
     if (s->npq == 0) nrv.vkCmdResetQueryPool(cb, s->pq, 0, 512);
     if (s->npq >= 256) return;
     s->pl[s->npq].w = w; s->pl[s->npq].h = h; s->pl[s->npq].cf = cf; s->pl[s->npq].df = df;
-    nrv.vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, s->pq, (uint32_t)s->npq * 2); s->pq_open = 1;
+    // (BOTTOM_OF_PIPE at both ends, the GPU done with everything before: a TOP_OF_PIPE stamp can be written while earlier work still runs)
+    nrv.vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, s->pq, (uint32_t)s->npq * 2); s->pq_open = 1;
 }
 void nr_pass_ts_end(VkCommandBuffer cb, uint32_t draws) {
     nr_sub *s = g_nr_sub; if (!s || !s->pq || !s->pq_open || s->npq >= 256) return;
@@ -632,24 +633,32 @@ void nr_pass_ts_end(VkCommandBuffer cb, uint32_t draws) {
 }
 static int ptcmp(const void *a, const void *b) { double x = g_pt[*(const int *)a].sum, y = g_pt[*(const int *)b].sum; return x < y ? 1 : x > y ? -1 : 0; }
 // By shape (DM_NR_PASSGPU=2, and by default for a Switch 2 program): passes summed by size and formats over 300 of the game's frames, per frame. A Switch 2 program
-//   submits ~128 times a frame and gr batches those (gr_exec.c), so a pass's place in its submission says nothing about which pass it is
-static struct { double sum; uint64_t n, draws; uint32_t w, h, cf, df; } g_ps[256]; static int g_nps, g_ps_frames; static uint64_t g_ps_flast;
+//   submits ~128 times a frame and gr batches those (gr_exec.c), so a pass's place in its submission says nothing about which pass it is. Every 10 s
+static struct { double sum; uint64_t n, draws; uint32_t w, h, cf, df; } g_ps[256]; static int g_nps; static uint64_t g_ps_t0;
 static int pscmp(const void *a, const void *b) { double x = g_ps[*(const int *)a].sum, y = g_ps[*(const int *)b].sum; return x < y ? 1 : x > y ? -1 : 0; }
 static int passgpu_shape(void) { static int v = -1; if (v < 0) { extern int g_gr_game __attribute__((weak)); const char *e = getenv("DM_NR_PASSGPU"); v = (e && !strcmp(e, "2")) || (&g_gr_game && g_gr_game == 5); } return v; }
+// (each pass's time runs from the end of the pass before it, so the work between two passes (copies, barriers, clears) counts with the second and the times of a
+//   submission add up to its whole)
+static uint64_t g_ps_back;
 static void pass_shape(const nr_sub *s, const uint64_t *t, int n) {
-    for (int i = 0; i < n; i++) { double ms = (double)(t[2 * i + 1] - t[2 * i]) * N.props.limits.timestampPeriod / 1e6; if (ms < 0 || ms > 1000) continue;
+    for (int i = 0; i < n; i++) { uint64_t a = i ? t[2 * i - 1] : t[2 * i]; if (t[2 * i + 1] < a) { g_ps_back++; continue; }
+        double ms = (double)(t[2 * i + 1] - a) * N.props.limits.timestampPeriod / 1e6; if (ms > 1000) continue;
         int k = 0; while (k < g_nps && (g_ps[k].w != s->pl[i].w || g_ps[k].h != s->pl[i].h || g_ps[k].cf != s->pl[i].cf || g_ps[k].df != s->pl[i].df)) k++;
         if (k == g_nps) { if (g_nps == 256) continue; g_nps++; g_ps[k].w = s->pl[i].w; g_ps[k].h = s->pl[i].h; g_ps[k].cf = s->pl[i].cf; g_ps[k].df = s->pl[i].df; }
         g_ps[k].sum += ms; g_ps[k].n++; g_ps[k].draws += s->pl[i].draws; }
-    if (s->frame != g_ps_flast) { g_ps_flast = s->frame; g_ps_frames++; }
-    if (g_ps_frames < 300) return;
+    // (per second of the clock, shown per 30th of a second: the frame counter the submissions carry does not follow the game's frames under gr; a sum above
+    //   1000 ms a second would say the timestamps overlap)
+    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); uint64_t now = (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+    if (!g_ps_t0) g_ps_t0 = now;
+    double sec = (now - g_ps_t0) / 1e9; if (sec < 10) return;
     int idx[256]; double all = 0; for (int k = 0; k < g_nps; k++) { idx[k] = k; all += g_ps[k].sum; }
     qsort(idx, (size_t)g_nps, sizeof *idx, pscmp);
-    NLOG("pass GPU times by shape over %d frames: %.2f ms a frame in %d shapes of pass; the costliest:", g_ps_frames, all / g_ps_frames, g_nps);
+    NLOG("pass GPU times by shape over %.1f s: %.0f ms a second (%.2f ms a 30th) in %d shapes of pass, %llu ends before the previous; the costliest, per 30th of a second:",
+         sec, all / sec, all / sec / 30, g_nps, (unsigned long long)g_ps_back); g_ps_back = 0;
     for (int j = 0; j < g_nps && j < 15; j++) { int k = idx[j];
-        NLOG("   %6.2f ms a frame: %5.1f passes of %ux%u colour %u depth %u, %.0f draws each", g_ps[k].sum / g_ps_frames, (double)g_ps[k].n / g_ps_frames, g_ps[k].w, g_ps[k].h, g_ps[k].cf, g_ps[k].df,
+        NLOG("   %6.2f ms: %5.1f passes of %ux%u colour %u depth %u, %.0f draws each", g_ps[k].sum / sec / 30, (double)g_ps[k].n / sec / 30, g_ps[k].w, g_ps[k].h, g_ps[k].cf, g_ps[k].df,
              g_ps[k].n ? (double)g_ps[k].draws / g_ps[k].n : 0.0); }
-    g_nps = 0; g_ps_frames = 0;
+    memset(g_ps, 0, sizeof g_ps); g_nps = 0; g_ps_t0 = now;   // (all of it: a new shape took over the sums of the one before it in the table, 12-11)
 }
 static void pass_time(nr_sub *s) {
     if (!s->pq || !s->npq) return;
