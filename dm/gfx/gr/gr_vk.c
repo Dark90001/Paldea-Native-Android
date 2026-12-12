@@ -1035,18 +1035,23 @@ static void vr_note_draw(nr_prog *pr, const gr_bindings *B, const p_draw *dw, co
     if (dw) vr_add(dw->ind, 16 * 64);
     uint64_t mdi = dw ? dw->mdi_cnt : di->mdi_cnt; if (mdi) { vr_add(mdi, 8); uint32_t pd = dw ? (uint32_t)dw->pad : (uint32_t)di->pad; vr_add(dw ? dw->ind : di->ind, (uint64_t)(pd & 0xffffu) * (pd >> 16) + 64); }
 }
+static uint64_t g_vw_why[5];   // (why a writer still ended the pass: 0 the range check off or a read of the pass not bounded, 1 an image / texel-buffer write, 2 a write at an address
+                               //   from a uniform or past 16 slots, 3 a slot of no size, 4 an overlap with what the pass read or wrote)
 static int vwar_must_end(nr_prog *pr, const gr_bindings *B) {   // (gr_vk_hazard, a vertex-side writer after other draws: 0 = its writes miss what the pass read and wrote)
-    if (!vwar_range_on() || g_vr_unk) return 1;
+    if (!vwar_range_on() || g_vr_unk) { g_vw_why[0]++; return 1; }
     static const int VS[4] = { 0, 2, 3, 4 }; uint64_t wa[16], wb[16]; int nw = 0;
     for (int q = 0; q < 4; q++) { int st = VS[q]; nr_shader *s = pr->sh[st]; if (!s) continue;
         for (int i = 0; i < s->nres; i++) { const spv_res *r = &s->res[i]; const nr_how *h = &s->how[i];
-            if (r->kind == SPV_RES_IMG || r->kind == SPV_RES_IBUF) return 1;
+            if (r->kind == SPV_RES_IMG || r->kind == SPV_RES_IBUF) { g_vw_why[1]++; return 1; }
             if (r->kind != SPV_RES_SSBO || !h->rw) continue;
-            if (h->what != NW_SSBO || h->reg >= 16 || nw >= 16) return 1;
-            uint64_t a = B->ssbo[st][h->reg].addr, n = B->ssbo[st][h->reg].size; if (!a || !n) return 1;
-            for (int k = 0; k < g_nvr; k++) if (a < VR[k].b && VR[k].a < a + n) return 1;
+            if (h->what != NW_SSBO || h->reg >= 16 || nw >= 16) { g_vw_why[2]++; return 1; }
+            uint64_t a = B->ssbo[st][h->reg].addr, n = B->ssbo[st][h->reg].size; if (!a || !n) { g_vw_why[3]++; return 1; }
+            for (int k = 0; k < g_nvr; k++) if (a < VR[k].b && VR[k].a < a + n) { g_vw_why[4]++;
+                { static int lg = -1; if (lg < 0) lg = getenv("DM_GR_VWAR_LOG") != NULL; static int nl; if (lg && nl++ < 40) NLOG("[gr] vertex writer %s: storage %d %#llx+%llu over a read / write %#llx+%llu of the pass (%d ranges)", s->hex, h->reg,
+                    (unsigned long long)a, (unsigned long long)n, (unsigned long long)VR[k].a, (unsigned long long)(VR[k].b - VR[k].a), g_nvr); }
+                return 1; }
             wa[nw] = a; wb[nw] = a + n; nw++; } }
-    if (!nw) return 1;
+    if (!nw) { g_vw_why[2]++; return 1; }
     for (int k = 0; k < nw; k++) vr_add(wa[k], wb[k] - wa[k]);   // (what it writes: a later writer over the same memory ends the pass)
     g_vwar_kept++; return 0;
 }
@@ -1061,6 +1066,9 @@ void gr_vk_hazard_stats(char *b, size_t n) {
     for (int i = 0; i < 12 && o < (int)n - 64; i++) if (g_hz_why[i]) o += snprintf(b + o, n - (size_t)o, " %s %llu,", w[i], (unsigned long long)g_hz_why[i]);
     if (g_vwar_kept && o < (int)n - 64) o += snprintf(b + o, n - (size_t)o, " (vertex writers left in the pass: %llu)", (unsigned long long)g_vwar_kept);
     if (g_dswar_kept && o < (int)n - 64) o += snprintf(b + o, n - (size_t)o, " (depth / stencil writes kept after samples, DM_GR_DSWAR: %llu)", (unsigned long long)g_dswar_kept);
+    if (g_hz_why[2] && o < (int)n - 128) o += snprintf(b + o, n - (size_t)o, " (vertex writers that ended it: read not bounded %llu, image write %llu, uniform address %llu, no size %llu, overlap %llu)",
+        (unsigned long long)g_vw_why[0], (unsigned long long)g_vw_why[1], (unsigned long long)g_vw_why[2], (unsigned long long)g_vw_why[3], (unsigned long long)g_vw_why[4]);
+    memset(g_vw_why, 0, sizeof g_vw_why);
     g_vwar_kept = 0; g_dswar_kept = 0; memset(g_hz_why, 0, sizeof g_hz_why);
 }
 int gr_vk_hazard(const gr_draw_state *S, const gr_bindings *B) {
