@@ -1012,16 +1012,53 @@ static int vside_writes(nr_prog *pr) {
 //   pass open. Anything that can not be bounded (an address read from a uniform, an image or texel-buffer write, a full table) ends it as before.
 //   S2 Scarlet: ~7 pass ends a frame were vertex writers (w22); with the rule off the pictures were the same (w23), passes 94-98 -> 87-91 a frame
 enum { VR_N = 768 };
-static struct { uint64_t a, b; } VR[VR_N]; static int g_nvr, g_vr_unk; static uint64_t g_vwar_kept;
+static struct { uint64_t a, b, tag; } VR[VR_N]; static int g_nvr, g_vr_unk; static uint64_t g_vwar_kept, g_vwar_fill;   // (tag: 0 a read or any write; else the
+//   constant-fill writer (cfill_tag) that wrote it: the same shader again writes the same constants, so its overlap with its own earlier writes is no hazard)
+// A vertex shader whose storage accesses are only stores of constants (no load, no atomic, no copy, no pointer handed to a function): Scarlet's 75ea15dc9b5b7b92
+//   zeroes 48-byte records indexed by a vertex input, drawn 3 times in a row over the same range (w27: all 870 remaining vertex-writer ends a 10 s)
+static int spv_cfill(const uint32_t *w, size_t n) {
+    if (!w || n < 6) return 0;
+    size_t bound = w[3]; if (bound > (1u << 20)) return 0;
+    uint8_t *f = calloc(bound, 1); if (!f) return 0;   // (1 BufferBlock struct, 2 pointer type to storage, 4 storage pointer value, 8 constant, 16 StorageBuffer-class pointer type)
+    uint32_t *pt = calloc(bound, 4); if (!pt) { free(f); return 0; }   // (pointer type -> its pointee)
+    int stores = 0, bad = 0;
+    for (int pass = 0; pass < 2 && !bad; pass++)   // (decorations may follow the types they name in no order that matters: types first, then the code)
+    for (size_t i = 5; i < n && !bad; ) { uint32_t op = w[i] & 0xffff, c = w[i] >> 16; if (!c || i + c > n) { bad = 1; break; }
+        const uint32_t *o = w + i + 1;
+        if (pass == 0) {
+            if (op == 71 && c >= 3 && o[1] == 3 && o[0] < bound) f[o[0]] |= 1;   // OpDecorate BufferBlock
+            else if (op == 32 && c >= 4 && o[0] < bound && o[2] < bound) { pt[o[0]] = o[2]; if (o[1] == 12) f[o[0]] |= 16; if (o[1] == 2) f[o[0]] |= 2; }   // OpTypePointer (StorageBuffer / Uniform)
+            else if ((op == 43 || op == 44 || op == 46 || op == 41 || op == 42) && c >= 3 && o[1] < bound) f[o[1]] |= 8;   // OpConstant* (not spec constants)
+        } else {
+            if (op == 59 && c >= 4 && o[0] < bound && o[1] < bound) { uint32_t t = o[0];   // OpVariable
+                if ((f[t] & 16) || ((f[t] & 2) && pt[t] < bound && (f[pt[t]] & 1))) f[o[1]] |= 4; }
+            else if ((op == 65 || op == 66 || op == 67 || op == 83) && c >= 4 && o[1] < bound && o[2] < bound) { if (f[o[2]] & 4) f[o[1]] |= 4; }   // access chains, OpCopyObject
+            else if (op == 61 && c >= 4 && o[2] < bound && (f[o[2]] & 4)) bad = 1;   // OpLoad from storage
+            else if (op == 62 && c >= 3 && o[0] < bound && (f[o[0]] & 4)) { if (o[1] < bound && (f[o[1]] & 8)) stores++; else bad = 1; }   // OpStore: a constant only
+            else if (op == 63) { if ((o[0] < bound && (f[o[0]] & 4)) || (o[1] < bound && (f[o[1]] & 4))) bad = 1; }   // OpCopyMemory
+            else if (op >= 227 && op <= 242) { for (uint32_t k = 0; k + 1 < c; k++) if (o[k] < bound && (f[o[k]] & 4)) bad = 1; }   // atomics
+            else if (op == 57 || op == 245 || op == 4417) { for (uint32_t k = 0; k + 1 < c; k++) if (o[k] < bound && (f[o[k]] & 4)) bad = 1; }   // OpFunctionCall, OpPhi, ...: a storage pointer passed on
+        }
+        i += c; }
+    free(f); free(pt); return !bad && stores > 0;
+}
+static uint64_t cfill_tag(nr_shader *s) {   // (0: not a constant-fill writer)
+    if (!s || !s->vcode) return 0;
+    if (!s->cfill) s->cfill = spv_cfill(s->vcode, s->vnw) ? 1 : -1;
+    if (s->cfill < 0) return 0;
+    uint64_t t; memcpy(&t, s->key, 8); return t | 1;
+}
 static int vwar_range_on(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_GR_VWAR_RANGE"); v = !(e && !strcmp(e, "0")); } return v; }
 static void vr_reset(void) { g_nvr = 0; g_vr_unk = 0; }
-static void vr_add(uint64_t a, uint64_t n) { if (!a) return; if (!n) n = 16u << 20;   // (a size not given: 16 MB, more than any one binding of the game's)
-    for (int k = g_nvr - 1; k >= 0 && k >= g_nvr - 12; k--) if (VR[k].a <= a && a + n <= VR[k].b) return;   // (the draws of a pass bind mostly the same: the last few looked at)
-    if (g_nvr >= VR_N) { g_vr_unk = 1; return; } VR[g_nvr].a = a; VR[g_nvr].b = a + n; g_nvr++; }
+static void vr_add_t(uint64_t a, uint64_t n, uint64_t tag) { if (!a) return; if (!n) n = 16u << 20;   // (a size not given: 16 MB, more than any one binding of the game's)
+    for (int k = g_nvr - 1; k >= 0 && k >= g_nvr - 12; k--) if (VR[k].a <= a && a + n <= VR[k].b && (!VR[k].tag || VR[k].tag == tag)) return;   // (the draws of a pass bind mostly the same: the last few looked at)
+    if (g_nvr >= VR_N) { g_vr_unk = 1; return; } VR[g_nvr].a = a; VR[g_nvr].b = a + n; VR[g_nvr].tag = tag; g_nvr++; }
+static void vr_add(uint64_t a, uint64_t n) { vr_add_t(a, n, 0); }
 static void vr_note_draw(nr_prog *pr, const gr_bindings *B, const p_draw *dw, const p_draw_idx *di) {   // (gr_vk_draw: what the draw reads, for the writers after it)
     if (!vwar_range_on() || g_vr_unk) return;
-    for (int st = 0; st < 5; st++) { nr_shader *sh = pr->sh[st]; if (!sh) continue;
+    for (int st = 0; st < 5; st++) { nr_shader *sh = pr->sh[st]; if (!sh) continue; uint64_t ft = st == 0 ? cfill_tag(sh) : 0;
         for (int i = 0; i < sh->nres; i++) { const spv_res *r = &sh->res[i]; const nr_how *h = &sh->how[i];
+            if (ft && r->kind == SPV_RES_SSBO && h->rw && h->what == NW_SSBO && h->reg < 16) { vr_add_t(B->ssbo[st][h->reg].addr, B->ssbo[st][h->reg].size, ft); continue; }   // (a constant fill's storage: written, not read)
             if (r->kind == SPV_RES_UBO || r->kind == SPV_RES_SSBO) {
                 if ((h->what == NW_CBUF || h->what == NW_UBOP) && h->reg < 16) vr_add(B->ubo[st][h->reg].addr, B->ubo[st][h->reg].size);
                 else if (h->what == NW_SSBO && h->reg < 16) vr_add(B->ssbo[st][h->reg].addr, B->ssbo[st][h->reg].size);
@@ -1039,20 +1076,22 @@ static uint64_t g_vw_why[5];   // (why a writer still ended the pass: 0 the rang
                                //   from a uniform or past 16 slots, 3 a slot of no size, 4 an overlap with what the pass read or wrote)
 static int vwar_must_end(nr_prog *pr, const gr_bindings *B) {   // (gr_vk_hazard, a vertex-side writer after other draws: 0 = its writes miss what the pass read and wrote)
     if (!vwar_range_on() || g_vr_unk) { g_vw_why[0]++; return 1; }
-    static const int VS[4] = { 0, 2, 3, 4 }; uint64_t wa[16], wb[16]; int nw = 0;
+    static const int VS[4] = { 0, 2, 3, 4 }; uint64_t wa[16], wb[16], wt[16]; int nw = 0;
     for (int q = 0; q < 4; q++) { int st = VS[q]; nr_shader *s = pr->sh[st]; if (!s) continue;
         for (int i = 0; i < s->nres; i++) { const spv_res *r = &s->res[i]; const nr_how *h = &s->how[i];
             if (r->kind == SPV_RES_IMG || r->kind == SPV_RES_IBUF) { g_vw_why[1]++; return 1; }
             if (r->kind != SPV_RES_SSBO || !h->rw) continue;
             if (h->what != NW_SSBO || h->reg >= 16 || nw >= 16) { g_vw_why[2]++; return 1; }
             uint64_t a = B->ssbo[st][h->reg].addr, n = B->ssbo[st][h->reg].size; if (!a || !n) { g_vw_why[3]++; return 1; }
-            for (int k = 0; k < g_nvr; k++) if (a < VR[k].b && VR[k].a < a + n) { g_vw_why[4]++;
+            uint64_t ft = st == 0 ? cfill_tag(s) : 0; int same = 0;
+            for (int k = 0; k < g_nvr; k++) if (a < VR[k].b && VR[k].a < a + n) { if (ft && VR[k].tag == ft) { same = 1; continue; } g_vw_why[4]++;
                 { static int lg = -1; if (lg < 0) lg = getenv("DM_GR_VWAR_LOG") != NULL; static int nl; if (lg && nl++ < 40) NLOG("[gr] vertex writer %s: storage %d %#llx+%llu over a read / write %#llx+%llu of the pass (%d ranges)", s->hex, h->reg,
                     (unsigned long long)a, (unsigned long long)n, (unsigned long long)VR[k].a, (unsigned long long)(VR[k].b - VR[k].a), g_nvr); }
                 return 1; }
-            wa[nw] = a; wb[nw] = a + n; nw++; } }
+            if (same) g_vwar_fill++;
+            wa[nw] = a; wb[nw] = a + n; wt[nw] = ft; nw++; } }
     if (!nw) { g_vw_why[2]++; return 1; }
-    for (int k = 0; k < nw; k++) vr_add(wa[k], wb[k] - wa[k]);   // (what it writes: a later writer over the same memory ends the pass)
+    for (int k = 0; k < nw; k++) vr_add_t(wa[k], wb[k] - wa[k], wt[k]);   // (what it writes: a later writer over the same memory ends the pass, but for the same constant fill)
     g_vwar_kept++; return 0;
 }
 uint64_t g_gr_dsread_kept;
@@ -1064,12 +1103,12 @@ void gr_vk_hazard_stats(char *b, size_t n) {
                                        "colour 3 read", "colour 4 read", "colour 5 read", "colour 6 read", "colour 7 read", "depth read" };
     int o = 0; b[0] = 0;
     for (int i = 0; i < 12 && o < (int)n - 64; i++) if (g_hz_why[i]) o += snprintf(b + o, n - (size_t)o, " %s %llu,", w[i], (unsigned long long)g_hz_why[i]);
-    if (g_vwar_kept && o < (int)n - 64) o += snprintf(b + o, n - (size_t)o, " (vertex writers left in the pass: %llu)", (unsigned long long)g_vwar_kept);
+    if (g_vwar_kept && o < (int)n - 96) o += snprintf(b + o, n - (size_t)o, " (vertex writers left in the pass: %llu, of them over the same constant fill: %llu)", (unsigned long long)g_vwar_kept, (unsigned long long)g_vwar_fill);
     if (g_dswar_kept && o < (int)n - 64) o += snprintf(b + o, n - (size_t)o, " (depth / stencil writes kept after samples, DM_GR_DSWAR: %llu)", (unsigned long long)g_dswar_kept);
     if (g_hz_why[2] && o < (int)n - 128) o += snprintf(b + o, n - (size_t)o, " (vertex writers that ended it: read not bounded %llu, image write %llu, uniform address %llu, no size %llu, overlap %llu)",
         (unsigned long long)g_vw_why[0], (unsigned long long)g_vw_why[1], (unsigned long long)g_vw_why[2], (unsigned long long)g_vw_why[3], (unsigned long long)g_vw_why[4]);
     memset(g_vw_why, 0, sizeof g_vw_why);
-    g_vwar_kept = 0; g_dswar_kept = 0; memset(g_hz_why, 0, sizeof g_hz_why);
+    g_vwar_kept = 0; g_vwar_fill = 0; g_dswar_kept = 0; memset(g_hz_why, 0, sizeof g_hz_why);
 }
 int gr_vk_hazard(const gr_draw_state *S, const gr_bindings *B) {
     static int m = -1; if (m < 0) { const char *x = getenv("DM_NR_HAZARD"); m = !x ? 2 : !strcmp(x, "0") ? 0 : !strcmp(x, "log") ? 1 : 2; }
