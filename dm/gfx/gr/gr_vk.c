@@ -1063,7 +1063,7 @@ static void vr_note_draw(nr_prog *pr, const gr_bindings *B, const p_draw *dw, co
                 if ((h->what == NW_CBUF || h->what == NW_UBOP) && h->reg < 16) vr_add(B->ubo[st][h->reg].addr, B->ubo[st][h->reg].size);
                 else if (h->what == NW_SSBO && h->reg < 16) vr_add(B->ssbo[st][h->reg].addr, B->ssbo[st][h->reg].size);
                 else if (h->what == NW_SBUFU) { g_vr_unk = 1; return; }
-                else if (h->what == NW_DRV0) for (int q = 0; q < 16; q++) vr_add(B->ssbo[st][q].addr, B->ssbo[st][q].size); }
+                else if (h->what == NW_DRV0 && !ft) for (int q = 0; q < 16; q++) vr_add(B->ssbo[st][q].addr, B->ssbo[st][q].size); }   // (the driver table: the storage addresses; a constant fill reads no storage at all, its own slots included: w28 showed 75ea15dc's table making its fill a read)
             else if (r->kind == SPV_RES_TBUF || r->kind == SPV_RES_IBUF) {
                 int tid = r->kind == SPV_RES_TBUF ? (h->reg < GR_NTEX ? (int)(B->tex[st][h->reg] & 0xfffff) : 0) : (h->reg < 32 ? (int)(B->img[st][h->reg] & 0xfffff) : 0);
                 if (!tid) continue; nr_img *x = nr_tex_img(tid); if (!x || !x->mem) { g_vr_unk = 1; return; } vr_add((uint64_t)(uintptr_t)x->mem, img_span(x)); } } }
