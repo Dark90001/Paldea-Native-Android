@@ -1271,14 +1271,14 @@ static int builtin_patches(module_t *m, uint64_t lim, int64_t p0, int64_t p1, in
     int n = bmod_apply(m, lim, p0, p1);
     // A Switch 2 program (Pokémon Scarlet's, spec: Ounce): none of the Switch 1 builds' patches below are its (they look for their own words, but its main is
     //   another build); the game renderer's hooks (gr_hooks) are Switch 1 addresses too. It draws through the NVN layer onto the native renderer until its own table exists
-    //   DM_GR_S2=1 (opt-in; off by default): the game renderer's game 5 table (gr_hooks.inc: the Switch 2 offsets of the host functions ported to it, each checked by
+    //   The game renderer's game 5 table, on by default (every S25+ run from 12-10 on had it; DM_GR_S2=0 off: the NVN layer draws) (gr_hooks.inc: the Switch 2 offsets of the host functions ported to it, each checked by
     //   gr_words_check, all-or-nothing) with DM_GR as for the Switch 1 builds; still none of the Switch 1 patches. DM_GR_S2_HOOKS=0: no function hooked, the recording only
     { uint64_t dm_program_id(void); if (dm_program_id() >> 56 == 0x04) {
         n += pal_s2_fps(m, p0, p1);
         const char *s2 = getenv("DM_GR_S2");
-        if (s2 && !strcmp(s2, "1")) {
-            if (!strncasecmp(m->build_id, "e91d29b57c7d7cb6407ff46bdf44957f", 32)) { LOG("%s: Switch 2 program: no built-in Switch 1 patches; DM_GR_S2=1: the game renderer's game 5 table (build %.32s)", m->name, m->build_id); return n + gr_hooks_game(m, p0, p1, 5); }
-            LOG("[RED] %s: DM_GR_S2=1: the game 5 table is for Scarlet's Switch 2 main e91d29b5 only, not build %.32s: not applied", m->name, m->build_id); }
+        if (!(s2 && !strcmp(s2, "0"))) {
+            if (!strncasecmp(m->build_id, "e91d29b57c7d7cb6407ff46bdf44957f", 32)) { LOG("%s: Switch 2 program: no built-in Switch 1 patches; the game renderer's game 5 table (build %.32s)", m->name, m->build_id); return n + gr_hooks_game(m, p0, p1, 5); }
+            LOG("[RED] %s: the game 5 table is for Scarlet's Switch 2 main e91d29b5 only, not build %.32s: not applied", m->name, m->build_id); }
         LOG("%s: Switch 2 program: no built-in Switch 1 patches, no game renderer hooks (build %.32s)", m->name, m->build_id); return n; } }   // (the program ID: main loads before the sdk, whose spec string dm_sdk_ounce reads)
     if (pfps_build(m->build_id)) return n + paldea_fps_patch(m, lim, p0, p1) + pal_lua60(m, p0, p1) + pal_quality(m, p0, p1) + gr_hooks(m, p0, p1);   // (Scarlet / Violet 4.0.0: none of the Sword / Shield patches below are its)
     if (!strncasecmp(m->build_id, "aee8f150dda1b5a838806e1a5ea6827a", 32)) return n + arc_wide(m, lim, p0, p1) + arc_res(m, p0, p1) + arc_wide_render(m, p0, p1) + arc_pool_retry(m, lim, p0, p1) + arc_scale(m, lim, p0, p1) + gr_hooks(m, p0, p1);   // (Legends: Arceus 1.1.1: its 60 is hle_nvn.c arc_step, not the Sword / Shield patch; the game renderer after its patches)

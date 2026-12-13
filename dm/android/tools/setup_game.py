@@ -41,7 +41,28 @@ def chain_tool(name):
                 import tempfile; t = os.path.join(tempfile.gettempdir(), f'dm-chain-{gen or "live"}-{os.getpid()}')
                 _TOOLS = os.path.join(chain_tree.materialize(gen, t), 'gfx/tools')
                 print(f'shader tools: chain generation {gen or "live"} ({_TOOLS})', flush=True)
+        else:   # an APK: a family member with a generation of its own (a Switch 2 program) has its tool tree in dm/chains/<generation> (build_apk.py)
+            gen = own_gen()
+            alt = os.path.join(DM, 'chains', gen, 'gfx/tools')
+            if gen != have and os.path.isdir(alt):
+                _TOOLS = alt; print(f'shader tools: chain generation {gen} ({_TOOLS})', flush=True)
     return os.path.join(_TOOLS, name)
+
+def own_gen():
+    """the running profile's generation, as chain_tree.gen_of (an APK carries no chain_tree.py): its xlate_chain, else that of the profile it takes its tables from"""
+    v = PROFILE.get('xlate_chain', '')
+    if not v and PROFILE.get('tables_from', ''): v = _game.load(PROFILE.get('tables_from')).get('xlate_chain', '')
+    return v
+
+def xlate_tool(a):
+    """the phone translator of the tools chain_tool picked: an APK's second generation brings its own (libdmsh_xlate_<generation>.so, linked as dmsh_xlate_<generation>
+    in --bin by SetupActivity.binDir); dmsh_xlate otherwise"""
+    chain_tool('dmsh_chain.py'); gen = own_gen()
+    if gen and _TOOLS == os.path.join(DM, 'chains', gen, 'gfx/tools'):
+        p = os.path.join(a.bin, 'dmsh_xlate_' + gen.replace('-', '_'))
+        if not os.path.exists(p): raise RuntimeError(f'this app has the shader tools of chain generation {gen} but not its translator ({os.path.basename(p)})')
+        return p
+    return xlate_tool(a)
 
 def write_runtime_shader_map(found_map, profile_map, output):
     """Use shader locations found in this dump, retaining profile slots for runtime-captured shaders."""
@@ -442,7 +463,7 @@ def main():
         if PROFILE.get('shader_oodle', 'off') == 'on':
             if not os.path.isfile(tool('dmoodle')): raise RuntimeError(f'{NAME} needs the dmoodle tool, which this app build does not have')
             env.update(DM_OODLE_HOST=tool('dmoodle'), DM_OODLE_MODULES=pat, DM_OODLE_FILTER='BNSH')
-        run([py, os.path.join(DM, 'gfx/tools/shader_split.py'), romfs, '-', pkg,   # ('-': no main; this game has no shaders in it)
+        run([py, chain_tool('shader_split.py'), romfs, '-', pkg,   # ('-': no main; this game has no shaders in it)
              os.path.join(a.work, 'shader_map.found.tsv'), os.path.join(a.work, 'shader_facts.found.tsv'), os.path.join(a.work, 'shader_pairs.found.tsv')],
             env=dict(env, DM_NVN_CAPTURE=os.path.join(a.out, 'nvn_capture')))
         from_app = True   # (steps 1-3 done: on to the translation)
@@ -545,7 +566,7 @@ def main():
             if PROFILE.get('shader_oodle', 'off') == 'on':
                 if not os.path.isfile(tool('dmoodle')): raise RuntimeError(f'{NAME} needs the dmoodle tool, which this app build does not have')
                 env.update(DM_OODLE_HOST=tool('dmoodle'), DM_OODLE_MODULES=pat, DM_OODLE_FILTER='BNSH')
-            run([py, os.path.join(DM, 'gfx/tools/shader_split.py'), romfs, main_src or os.path.join(exefs, 'main'), pkg,
+            run([py, chain_tool('shader_split.py'), romfs, main_src or os.path.join(exefs, 'main'), pkg,
                  os.path.join(a.work, 'shader_map.found.tsv'), os.path.join(a.work, 'shader_facts.found.tsv'), os.path.join(a.work, 'shader_pairs.found.tsv')],
                 env=dict(env, DM_NVN_CAPTURE=os.path.join(a.out, 'nvn_capture')))
 
@@ -583,7 +604,7 @@ def main():
                 if not resumed and not kept: shutil.rmtree(os.path.dirname(vk), ignore_errors=True); shutil.rmtree(cache, ignore_errors=True)
                 os.makedirs(vk, exist_ok=True)
                 gate = os.path.isfile(tool('dmsh_gate')) and os.path.isfile('/proc/meminfo')
-                xenv = dict(XLATE=tool('dmsh_gate'), DM_GATE_EXEC=tool('dmsh_xlate'), DM_GATE_SLOTS=env.get('J', '8'), DM_GATE_DIR=S) if gate else dict(XLATE=tool('dmsh_xlate'))
+                xenv = dict(XLATE=tool('dmsh_gate'), DM_GATE_EXEC=xlate_tool(a), DM_GATE_SLOTS=env.get('J', '8'), DM_GATE_DIR=S) if gate else dict(XLATE=xlate_tool(a))
                 run([py, chain_tool('dmsh_build.py'), pkg, cache, *missing], retry_killed=3,
                     env=dict(env, DMSH_SPV_ONLY='1', VK_SPV_OUT=vk, **xenv, DMSH_CAS=os.path.join(S, 'cas'), WORK=S,
                              DMSH_SOURCE_MAP=os.path.join(a.work, 'shader_map.found.tsv'), DMSH_FACTS=os.path.join(a.work, 'shader_facts.found.tsv'),
@@ -620,7 +641,7 @@ def main():
             threading.Thread(target=watch_translation, args=(found, S, os.path.join(cache, 'b-' + chain), stop), daemon=True).start()
             # the translators go through dmsh_gate when the app has it: each beyond the first starts only while the phone has the memory for it (dmsh_gate.c)
             gate = os.path.isfile(tool('dmsh_gate')) and os.path.isfile('/proc/meminfo')
-            xenv = dict(XLATE=tool('dmsh_gate'), DM_GATE_EXEC=tool('dmsh_xlate'), DM_GATE_SLOTS=env.get('J', '8'), DM_GATE_DIR=S) if gate else dict(XLATE=tool('dmsh_xlate'))
+            xenv = dict(XLATE=tool('dmsh_gate'), DM_GATE_EXEC=xlate_tool(a), DM_GATE_SLOTS=env.get('J', '8'), DM_GATE_DIR=S) if gate else dict(XLATE=xlate_tool(a))
             log.write(f'translators: {env.get("J", "8")} at most, ' + ('started as memory allows (dmsh_gate)\n' if gate else 'all at once (no dmsh_gate)\n'))
             try: run([py, chain_tool('dmsh_build.py'), pkg, cache], retry_killed=3,
                 env=dict(env, DMSH_SPV_ONLY='1', VK_SPV_OUT=vk, **xenv, DMSH_CAS=os.path.join(S, 'cas'), WORK=S,
@@ -754,7 +775,7 @@ def trinity_index(a, roots, log):
     #   sorted, every other file is still found); android_main.c lays it over the RomFS first. No mods: it goes, so no path is left pointing at a loose file that is gone
     src = os.path.join(a.out, 'RomFS', 'arc', 'data.trpfd'); idx = os.path.join(a.out, 'mods', '.trinity_index')
     if not os.path.isfile(src): return
-    sys.path.insert(0, os.path.join(DM, 'gfx/tools')); import shader_split as ss, bisect
+    sys.path.insert(0, os.path.dirname(chain_tool('shader_split.py'))); import shader_split as ss, bisect
     def fnv(s):
         h = 0xcbf29ce484222645
         for c in s.encode(): h = ((h ^ c) * 0x100000001b3) & 0xffffffffffffffff
@@ -801,7 +822,7 @@ def mod_shaders(a):
     print('STEP 1/3 find the mods\' shaders', flush=True)
     if PROFILE.get('shader_oodle', 'off') == 'on' and os.path.isfile(tool('dmoodle')):   # (Trinity games: a mod's own packs are Oodle-compressed too)
         env.update(DM_OODLE_HOST=tool('dmoodle'), DM_OODLE_MODULES=os.path.join(a.out, 'patched'), DM_OODLE_FILTER='BNSH')
-    run([py, os.path.join(DM, 'gfx/tools/shader_split.py'), ','.join(roots), ','.join('-' for _ in roots), pkg, smap, facts, pairs])
+    run([py, chain_tool('shader_split.py'), ','.join(roots), ','.join('-' for _ in roots), pkg, smap, facts, pairs])
     new = []
     for ln in open(smap, encoding='utf-8'):
         c = ln.rstrip('\n').split('\t')
@@ -811,7 +832,7 @@ def mod_shaders(a):
     keys = [c[3] for c in new]
     print(f'STEP 2/3 translate {len(keys)} shaders', flush=True)
     gate = os.path.isfile(tool('dmsh_gate')) and os.path.isfile('/proc/meminfo')
-    xenv = dict(XLATE=tool('dmsh_gate'), DM_GATE_EXEC=tool('dmsh_xlate'), DM_GATE_SLOTS=env.get('J', '8'), DM_GATE_DIR=mw) if gate else dict(XLATE=tool('dmsh_xlate'))
+    xenv = dict(XLATE=tool('dmsh_gate'), DM_GATE_EXEC=xlate_tool(a), DM_GATE_SLOTS=env.get('J', '8'), DM_GATE_DIR=mw) if gate else dict(XLATE=xlate_tool(a))
     benv = dict(env, DMSH_SPV_ONLY='1', VK_SPV_OUT=vk, **xenv, DMSH_CAS=os.path.join(mw, 'cas'), WORK=mw, DMSH_SOURCE_MAP=smap, DMSH_FACTS=facts, DMSH_PAIRS=pairs)
     try: run([py, chain_tool('dmsh_build.py'), pkg, cache, *keys], env=benv)
     except RuntimeError as e: log.write(f'mod shaders: {e}; the ones translated are kept\n')
@@ -867,7 +888,7 @@ def captures(a):
     # Captured shaders the map does not know (the profile's slots only list those its recording reached) go after the slots in <stage>_other.bin, the stage from the
     # shader program header (shader_split.py nvn_captured); they are translated in a run of their own that may fail without costing the others, and the ones translated
     # are added to the game's shader_map.tsv. Compute ones wait for the next full setup (their thread group comes from shader_split's facts)
-    sys.path.insert(0, os.path.join(DM, 'gfx/tools')); import shader_split
+    sys.path.insert(0, os.path.dirname(chain_tool('shader_split.py'))); import shader_split
     log = open(os.path.join(a.work, 'setup.log'), 'a', buffering=1); py = sys.executable
     env = dict(os.environ, PYTHONUNBUFFERED='1', PATH=a.bin + os.pathsep + os.environ.get('PATH', ''))
     def run(cmd, **kw):
@@ -921,7 +942,7 @@ def captures(a):
     smap = os.path.join(cw, 'capture_map.tsv')
     with open(smap, 'w', encoding='utf-8') as f: f.write('package\tindex\tstage\tdm_ctl_sha16\tsource\n'); f.writelines('\t'.join(map(str, r)) + '\n' for r in rows)
     print(f'STEP 2/3 translate {len(new) + len(extra)} shaders', flush=True)
-    benv = dict(env, DMSH_SPV_ONLY='1', VK_SPV_OUT=vk, XLATE=os.path.join(a.bin, 'dmsh_xlate'), DMSH_CAS=os.path.join(cw, 'cas'), WORK=cw, DMSH_SOURCE_MAP=smap)
+    benv = dict(env, DMSH_SPV_ONLY='1', VK_SPV_OUT=vk, XLATE=xlate_tool(a), DMSH_CAS=os.path.join(cw, 'cas'), WORK=cw, DMSH_SOURCE_MAP=smap)
     if got: run([py, chain_tool('dmsh_build.py'), pkg, cache, *got], env=benv)
     if added:
         try: run([py, chain_tool('dmsh_build.py'), pkg, cache, *(r[3] for r in added)], env=benv)

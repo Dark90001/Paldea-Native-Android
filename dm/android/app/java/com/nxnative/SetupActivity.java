@@ -1097,6 +1097,10 @@ public final class SetupActivity extends Activity {
         String[][] links = { { "nx_extract", "libnx_extract.so" }, { "dmsh_xlate", "libdmsh_xlate.so" }, { "spirv-cross", "libspirv_cross.so" }, { "dmsh_gate", "libdmsh_gate.so" }, { "dmoodle", "libdmoodle.so" },
                              { "libssl.so.3", "libssl_python.so" }, { "libcrypto.so.3", "libcrypto_python.so" } };
         for (String[] l : links) { File f = new File(d, l[0]); f.delete(); if (!new File(lib, l[1]).exists() && (l[0].equals("dmsh_gate") || l[0].equals("dmoodle"))) continue; try { android.system.Os.symlink(lib + "/" + l[1], f.getPath()); } catch (Exception e) { throw new IOException("link " + l[0] + ": " + e); } }
+        // a second shader translation chain's translator (build_apk.py: a Switch 2 program's generation), libdmsh_xlate_<generation>.so -> dmsh_xlate_<generation>
+        String[] own = new File(lib).list();
+        if (own != null) for (String n : own) if (n.startsWith("libdmsh_xlate_") && n.endsWith(".so")) {
+            File f = new File(d, n.substring(3, n.length() - 3)); f.delete(); try { android.system.Os.symlink(lib + "/" + n, f.getPath()); } catch (Exception e) { } }
         return d;
     }
     private File unpackPython() throws IOException { return unpack("python.zip", new File(getFilesDir(), "python")); }

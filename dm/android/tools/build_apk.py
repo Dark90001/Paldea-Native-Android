@@ -78,6 +78,12 @@ def main():
     if a.official and not os.path.isfile(os.path.join(a.libs, 'libdmprobe.so')):
         sys.exit(f'build_apk: --official, but {a.libs} has no libdmprobe.so (the driver check): copy it from out/host-<id>-vulkan/lib/ next to libnxnative.so')
     g = _game.load(a.game); fam = _game.family(g)   # the games the engine built for g runs (Pokémon Shield: Shield and Sword, one app)
+    # a family member with a shader chain generation of its own (a Switch 2 program on its Switch 1 base's engine) brings its own phone translator (build_apk_pc.sh)
+    sys.path.insert(0, os.path.join(DM, 'gfx/chains')); import chain_tree
+    own_gens = sorted({chain_tree.gen_of(f) for f in fam[1:]} - {'', chain_tree.gen_of(g)})
+    XL = ['libdmsh_xlate_' + x.replace('-', '_') + '.so' for x in own_gens]
+    miss = [l for l in XL if not os.path.isfile(os.path.join(a.libs, l))]
+    if miss: sys.exit('[RED] missing the translator of a second shader chain generation in ' + a.libs + ': ' + ', '.join(miss))
     ic = g.get('app_icon', 'dc2832 182040').split(); icon = [tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) for h in ic[:2]]   # app_icon: top colour, ground colour (hex)
     a.name = a.name or g.get('app_name', '') or ('Galar Native' if len(fam) > 1 else g.get('name'))   # the app's name (the base game's app_name: Galar Native runs Sword and Shield, Paldea Native Scarlet and Violet, Arceus Native Legends: Arceus; each game's own shortcut names it)
     a.package = a.package or 'com.nxnative.' + _game.file_stem(g).lower()   # com.nxnative.pokemonshield: the Shield app's package, so its players update in place
@@ -88,7 +94,7 @@ def main():
     validate_extractor(os.path.join(a.libs, 'libnx_extract.so'))
     # 16 KB pages: Android 15+ warns about an app with a 4 KB aligned library ("Android App Compatibility"), and a phone with 16 KB pages cannot load one at all
     # (scripts/build_apk_pc.sh links them all 16 KB aligned). STRICT_16K=1 refuses to package one
-    small = [l for l in LIBS + OPTIONAL if os.path.isfile(os.path.join(a.libs, l)) and 0 < load_align(os.path.join(a.libs, l)) < 0x4000]
+    small = [l for l in LIBS + XL + OPTIONAL if os.path.isfile(os.path.join(a.libs, l)) and 0 < load_align(os.path.join(a.libs, l)) < 0x4000]
     if small:
         msg = 'native libraries not 16 KB aligned (rebuild them with scripts/build_apk_pc.sh): ' + ', '.join(small)
         if os.environ.get('STRICT_16K') == '1': sys.exit('[RED] ' + msg)
@@ -153,7 +159,7 @@ def main():
     # the payload: native libraries, the Python standard library, the setup scripts
     with zipfile.ZipFile(os.path.join(w, 'base.apk'), 'a') as z:
         z.write(os.path.join(w, 'classes.dex'), 'classes.dex')
-        for l in LIBS + [o for o in OPTIONAL if os.path.isfile(os.path.join(a.libs, o))]: z.write(os.path.join(a.libs, l), 'lib/arm64-v8a/' + l, compress_type=zipfile.ZIP_DEFLATED)
+        for l in LIBS + XL + [o for o in OPTIONAL if os.path.isfile(os.path.join(a.libs, o))]: z.write(os.path.join(a.libs, l), 'lib/arm64-v8a/' + l, compress_type=zipfile.ZIP_DEFLATED)
         b = io.BytesIO()
         with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as pz: zipdir(pz, a.pylib, 'lib/python3.14', PY_SKIP)
         z.writestr('assets/python.zip', b.getvalue(), compress_type=zipfile.ZIP_STORED)
@@ -168,6 +174,22 @@ def main():
                 if os.path.isdir(p): zipdir(dz, p, part, sub=sub)
                 else: dz.write(sub.get(part, p), part)
             dz.writestr('gfx/tools/CHAIN', gen + '\n')
+            # each other generation of the family (own_gens: a Switch 2 program's) as a tool tree in chains/<generation>, laid out as under dm/: setup_game.py
+            #   chain_tool takes it for that game, with its translator libdmsh_xlate_<generation>.so; games/game.py there loads the app's real one
+            for g2 in own_gens:
+                sub2 = chain_tree.overlay(g2); pre = 'chains/' + g2 + '/'
+                for part in ('gfx/tools', 'ios/tools/ios_metal.py'):
+                    p = os.path.join(DM, part)
+                    if not os.path.isdir(p): dz.write(sub2.get(part, p), pre + part); continue
+                    zipdir(dz, p, pre + part, sub={pre + k: v for k, v in sub2.items()})
+                    have = set(dz.namelist())
+                    for k, v in sorted(sub2.items()):   # (files only the generation has: dmsh_ampere.py)
+                        if k.startswith(part + '/') and not k.endswith(('.pyc', '.dll', '.dylib')) and pre + k not in have: dz.write(v, pre + k)
+                dz.writestr(pre + 'gfx/tools/CHAIN', g2 + '\n')
+                dz.writestr(pre + 'games/game.py', '# stand-in (build_apk.py): the app\'s real dm/games/game.py\nimport importlib.util, os, sys\n'
+                            "_p = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../../games/game.py')\n"
+                            "_s = importlib.util.spec_from_file_location('game', _p); _m = importlib.util.module_from_spec(_s)\nsys.modules['game'] = _m; _s.loader.exec_module(_m)\n")
+                print(f'shader tools: chain generation {g2} too (dm/chains/{g2}, a family member\'s own)')
             if gen: print(f'shader tools: chain generation {gen} (dm/gfx/chains/{gen})')
             zipdir(dz, os.path.join(ANDROID, 'pyshim'), 'android/pyshim')
             zipdir(dz, a.capstone_py, 'android/pyshim/capstone', ('lib', 'include', '__pycache__'))
