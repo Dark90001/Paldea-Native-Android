@@ -6,7 +6,9 @@
 #include "nr.h"
 #include "../../host/cpu_roles.h"   // (thread roles by the phone's cores)
 #include "dmsh_chain.h"
+#include "game_profile.h"   // (DM_GAME_ENG_SPV_FMZ: the FMZ step on by default for the game)
 #include "vk_quirks.h"   // (Q_PIPE_KEEP: nr_pso_evict)
+#include "vk_driver_open.h"   // (vkdrv_mark: the crash markers per driver kind)
 #include <stdatomic.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -103,6 +105,7 @@ static int spv_get_(const uint8_t key[8], const char *hex, uint32_t **spv, size_
 //   written as separate compares, by shader (Legends: Arceus). DM_SPV_MOBILE=<folder>: <folder>/<key>.spv in place of the translated SPIR-V, for trying one out
 #include "nr_spv_light.h"
 #include "nr_spv_pcf.h"
+#include "nr_spv_alpha.h"
 static int light_on(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_NR_LIGHT_SHADERS"); v = e && *e == '1'; } return v; }
 static int spv_get(const uint8_t key[8], const char *hex, uint32_t **spv, size_t *ns, char **vkr, size_t *nr) {
     if (!spv_get_(key, hex, spv, ns, vkr, nr)) return 0;
@@ -197,7 +200,7 @@ enum { NORM_FCTL = 1, NORM_NANMM = 2, NORM_CLAMP0 = 4, NORM_NANSEL = 8, NORM_EXA
 static int fctl_proven(void) {
     if (!N.fctl) return 0;
     char mk[1200] = ""; const char *pc = getenv("DM_VK_PCACHE"); const char *sl = pc ? strrchr(pc, '/') : NULL;
-    if (sl) snprintf(mk, sizeof mk, "%.*s/nr_float_controls.mark", (int)(sl - pc), pc);
+    { char b[64]; if (sl) snprintf(mk, sizeof mk, "%.*s/%s.mark", (int)(sl - pc), pc, vkdrv_mark(b, sizeof b, "nr_float_controls")); }   // (one per driver kind: vk_driver_open.h)
     FILE *f = *mk ? fopen(mk, "r") : NULL;
     if (f) { fclose(f); if (!getenv("DM_NR_FCTL_RETRY")) { NLOG("[RED] float controls: the driver crashed on their test shader at an earlier start: not asked for (DM_NR_FCTL_RETRY=1 tries again)"); return 0; } }
     f = *mk ? fopen(mk, "w") : NULL; if (f) { fputs("building the float-controls test shader; if this file is still here the driver crashed doing so\n", f); fclose(f); }
@@ -217,7 +220,9 @@ static int fctl_proven(void) {
 }
 static unsigned norm_mask(void) {
     static int v = -1;
-    if (__atomic_load_n(&v, __ATOMIC_ACQUIRE) < 0) { const char *e = getenv("DM_NR_SPV_NORM"); int m = e && *e ? (int)strtol(e, NULL, 0) : NORM_ALL;
+    if (__atomic_load_n(&v, __ATOMIC_ACQUIRE) < 0) { const char *e = getenv("DM_NR_SPV_NORM"); int m = e && *e ? (int)strtol(e, NULL, 0) : NORM_ALL | (DM_GAME_ENG_SPV_FMZ ? NORM_FMZ : 0);   // (engine quirk spv_fmz: a translator chain without FMZ, Scarlet / Violet)
+        // DM_VK_FLOAT_CONTROLS=0 (the older engine's switch; safe_start.h level 5 after starts that crashed in the driver, or the player's): none asked for
+        { const char *fe = getenv("DM_VK_FLOAT_CONTROLS"); if (fe && *fe && !atoi(fe) && N.fctl) { N.fctl = 0; NLOG("float controls: not asked for (DM_VK_FLOAT_CONTROLS=0%s)", getenv("DM_SAFE_START_LEVEL") ? ", a safe start" : ""); } }
         if ((m & (NORM_FCTL | NORM_NANSEL)) && !fctl_proven()) { N.fctl = 0; }
         if (!N.fctl) m &= ~(NORM_FCTL | NORM_NANSEL);   // (without float controls a driver may drop the isnan selects: no point adding them)
         NLOG("shaders: the Switch's float rules written in (mask %#x%s)", m, N.fctl ? "" : "; no float controls on this GPU: the NaN selects left out");
@@ -443,7 +448,39 @@ static nr_shader *shader_get(const uint8_t key[8]) {
     pthread_mutex_unlock(&g_shload);
     return s;
 }
-void nr_shader_seen(const uint8_t key[8], const void *control, const void *code, uint32_t ncode) { (void)key; (void)control; (void)code; (void)ncode; }
+// Shaders the game builds in memory (the profile's /nvn_capture/ slots; Shield: 46) match no game file, so a setup cannot translate them from the dump. The first
+//   time the game hands one over that the pack lacks, its 0x880-byte control section and its code are saved in DM_NVN_CAPTURE, as the older engine does (nvn_vk.c
+//   mtl_shader_seen); the app translates them into the pack, in the background while the game runs (GameActivity liveShaders) or at the next start (SetupActivity
+//   startCaptures), and they draw from the next start on. Before, this was empty: a phone set up under the native renderer never got them (Galar #455 #456: the same
+//   34 pixel shaders missing at every start, a black screen). <dir>/.native tells the app the native renderer captured, so it says a restart brings them in
+static int pak_has(const uint8_t key[8]) {
+    pthread_once(&g_pak_once, pak_open); if (!g_pak) return -1;
+    size_t es = g_pak_ver >= 3 ? 44 : 32; uint32_t lo = 0, hi = g_pak_count;
+    while (lo < hi) { uint32_t m = (lo + hi) / 2; int c = memcmp(g_pak + 28 + es * (size_t)m, key, 8); if (!c) return 1; if (c < 0) lo = m + 1; else hi = m; }
+    return 0;
+}
+void nr_shader_seen(const uint8_t key[8], const void *control, const void *code, uint32_t ncode) {
+    static const char *dir; static int init, n; static uint8_t done[512][8]; static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
+    if (!control || !code || !ncode || ncode >= (1u << 24)) return;
+    if (pak_has(key)) return;   // (in the pack, or no pack at all: a run from DM_SPV_DIR has nothing to add to)
+    pthread_mutex_lock(&mu);
+    if (!init) { dir = getenv("DM_NVN_CAPTURE"); if (dir && *dir) mkdir(dir, 0755); else dir = NULL; init = 1; }
+    int i = 0; while (i < n && memcmp(done[i], key, 8)) i++;
+    if (dir && i == n && n < 512) {   // 512 a run: a game that builds shaders without end does not fill the storage
+        memcpy(done[n++], key, 8);
+        char hex[17], p[1200], q[1200]; for (int k = 0; k < 8; k++) sprintf(hex + 2 * k, "%02x", key[k]);
+        struct stat st; snprintf(q, sizeof q, "%s/%s.code", dir, hex);
+        if (stat(q, &st)) {
+            FILE *f; snprintf(p, sizeof p, "%s/%s.ctl", dir, hex);
+            if ((f = fopen(p, "wb"))) { fwrite(control, 1, 0x880, f); fclose(f); }
+            snprintf(p, sizeof p, "%s/%s.code.tmp", dir, hex);
+            if ((f = fopen(p, "wb"))) { int ok = fwrite(code, 1, ncode, f) == ncode; ok &= !fclose(f); if (ok) rename(p, q); else unlink(p); }
+            snprintf(p, sizeof p, "%s/.native", dir); if ((f = fopen(p, "w"))) fclose(f);
+            NLOG("shader %s: not in the pack, saved for the app to translate (%s): it draws from the next start", hex, dir);
+        }
+    }
+    pthread_mutex_unlock(&mu);
+}
 
 // ---------- Programs ----------
 static uint32_t key_hash_p(nr_shader *const sh[6]) { uint64_t h = 1469598103934665603ull; for (int i = 0; i < 6; i++) { h ^= (uint64_t)(uintptr_t)sh[i]; h *= 1099511628211ull; h ^= h >> 29; } return (uint32_t)h; }
@@ -589,14 +626,23 @@ static int pcache_path(char *out, size_t n) {
 // ---------- Pipelines that crashed the driver (Paldea #23 / #5, Lumiose #1: Qualcomm's shader compiler, libllvm-qgl CreateQGLCShader, at every start): the thread
 //   making a pipeline keeps its shaders' names; the crash handler (crash.c dm_crash_extra) adds them to nr_bad_pipelines.txt beside the pipeline cache, and later
 //   starts leave that pipeline out (its draws are skipped) instead of crashing in the same place again. Deleting the file, or DM_NR_BADPIPE=0, tries them again
-static __thread const char *t_bv, *t_bf; static char g_bad_path[1100]; static char g_bad[32][36]; static int g_nbad;
+// The whole file is taken (Arceus #205): it only grows (each crash appends what was being built, up to NBUSY names when a driver's compiler thread crashed), and
+//   only its first 32 lines were read, so once a phone had crashed often enough the newest names, the pipelines it had just crashed on, were never skipped again
+static __thread const char *t_bv, *t_bf; static char g_bad_path[1100], g_cc_path[1100]; static char (*g_bad)[36]; static int g_nbad;
 static void bad_load(void) {
     const char *pc = getenv("DM_VK_PCACHE"); const char *sl = pc ? strrchr(pc, '/') : NULL; if (!sl) return;
-    snprintf(g_bad_path, sizeof g_bad_path, "%.*s/nr_bad_pipelines.txt", (int)(sl - pc), pc);
+    { char b[64]; snprintf(g_bad_path, sizeof g_bad_path, "%.*s/%s.txt", (int)(sl - pc), pc, vkdrv_mark(b, sizeof b, "nr_bad_pipelines")); }   // (a driver package's crashes are its own: vk_driver_open.h)
+    snprintf(g_cc_path, sizeof g_cc_path, "%.*s/nr_compiler_crash", (int)(sl - pc), pc);   // (nr_fallback.h nr_fallback_compiler: counted with lost GPUs at the next start)
     const char *e = getenv("DM_NR_BADPIPE"); if (e && !strcmp(e, "0")) return;
     FILE *f = fopen(g_bad_path, "r"); char ln[80]; if (!f) return;
-    while (g_nbad < 32 && fgets(ln, sizeof ln, f)) { ln[strcspn(ln, "\r\n")] = 0; if (*ln) { snprintf(g_bad[g_nbad++], sizeof g_bad[0], "%s", ln); NLOG("[RED] pipeline %s crashed the driver at an earlier start: left out (its draws skipped; DM_NR_BADPIPE=0 tries it)", ln); } }
+    int cap = 0, lines = 0;
+    while (fgets(ln, sizeof ln, f)) { ln[strcspn(ln, "\r\n")] = 0; if (!*ln) continue; lines++;
+        int dup = 0; for (int i = 0; i < g_nbad && !dup; i++) dup = !strcmp(g_bad[i], ln); if (dup) continue;   // (a name written at more than one crash)
+        if (g_nbad == cap) { int nc = cap ? cap * 2 : 64; void *nb = nc <= 4096 ? realloc(g_bad, (size_t)nc * sizeof *g_bad) : NULL; if (!nb) break; g_bad = nb; cap = nc; }
+        snprintf(g_bad[g_nbad++], sizeof g_bad[0], "%s", ln);
+        if (g_nbad <= 16) NLOG("[RED] pipeline %s crashed the driver at an earlier start: left out (its draws skipped; DM_NR_BADPIPE=0 tries it)", ln); }
     fclose(f);
+    if (g_nbad > 16) NLOG("[RED] %d pipelines in all crashed the driver at earlier starts (%d lines in %s): left out", g_nbad, lines, g_bad_path);
 }
 static int bad_pipe(const char *v, const char *f) {
     char k[36]; snprintf(k, sizeof k, "%s %s", v ? v : "-", f ? f : "-");
@@ -628,6 +674,9 @@ void nr_crash_pipeline_note(void) {   // (from the crash handler: open / write o
     if (t_bv) bad_write(fd, t_bv, t_bf);
     else for (int i = 0; i < NBUSY; i++) { const char *v = atomic_load(&g_busy[i].v); if (v) bad_write(fd, v, atomic_load(&g_busy[i].f)); }
     close(fd);
+    // and a marker for the older-engine fallback (Arceus #192, a Mali-G925 on r49p1: the skip list learns one pipeline a start, and the next one crashed Arm's
+    //   compiler at the following start, so the game never got in; the older engine played on that phone before). nr_fallback.h counts it like a lost GPU
+    if (g_cc_path[0]) { int cf = open(g_cc_path, O_WRONLY | O_CREAT | O_TRUNC, 0644); if (cf >= 0) { (void)!write(cf, "1\n", 2); close(cf); } }
 }
 static void pcache_open(void) {
     bad_load();
@@ -687,20 +736,32 @@ static VkBlendOp bop(int e) { switch (e) { case 2: return VK_BLEND_OP_SUBTRACT; 
 // the fragment module a pipeline gets: inputs the vertex stage never writes become (0, 0, 0, 1) (the Switch reads that; Vulkan refuses the pipeline), and float
 // outputs into integer colour targets hand over their bits as integers (the translated shaders write an integer target's bits through a float output: the outline
 // IDs and packed normals). A variant per shader, dropped inputs and integer targets, kept
-typedef struct fvar { nr_shader *fs; uint64_t drop; uint32_t um, sm; VkShaderModule m; struct fvar *next; } fvar;
+typedef struct fvar { nr_shader *fs; uint64_t drop; uint32_t um, sm; int af; VkShaderModule m; struct fvar *next; } fvar;
 static fvar *g_fvars;
-static VkShaderModule frag_module(nr_shader *fs, uint64_t written, const uint32_t cfmt[8]) {
+// NVN's alpha test (nr_spv_alpha.h): on by default, DM_NR_ALPHA_TEST=0 leaves it out (every fragment drawn, as before 12-10)
+int nr_alpha_test_on(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_NR_ALPHA_TEST"); v = !(e && *e == '0'); NLOG("alpha test: %s", v ? "drawn (the game's function and reference written into its pixel shaders; DM_NR_ALPHA_TEST=0 off)" : "left out (DM_NR_ALPHA_TEST=0)"); } return v; }
+static _Atomic unsigned g_alpha_n;
+static VkShaderModule frag_module_(nr_shader *fs, uint64_t written, const uint32_t cfmt[8], int af);
+static VkShaderModule frag_module(nr_shader *fs, uint64_t written, const uint32_t cfmt[8], int af) {   // (under a lock: pipelines are made on several threads, and the list of variants is shared)
+    static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER; pthread_mutex_lock(&mu); VkShaderModule m = frag_module_(fs, written, cfmt, af); pthread_mutex_unlock(&mu); return m;
+}
+// af: the alpha test's NVN function (1-7; 0 none), its reference the pipeline's specialization constant NR_ALPHA_SPEC
+static VkShaderModule frag_module_(nr_shader *fs, uint64_t written, const uint32_t cfmt[8], int af) {
     uint64_t drop = fs->in_mask & ~written; uint32_t um = 0, sm = 0;
     for (int i = 0; i < 8; i++) { int c = cfmt[i] ? nr_fmt_is_int((VkFormat)cfmt[i]) : 0; if (c && fs->out_cls[i] == 0) { if (c == 1) um |= 1u << i; else sm |= 1u << i; } }
-    if ((!drop && !um && !sm) || !fs->code) return fs->mod;
-    for (fvar *v = g_fvars; v; v = v->next) if (v->fs == fs && v->drop == drop && v->um == um && v->sm == sm) return v->m;
+    if ((um | sm) & 1) af = 0;   // (an integer target at 0: no alpha to test)
+    if ((!drop && !um && !sm && !af) || !fs->code) return fs->mod;
+    for (fvar *v = g_fvars; v; v = v->next) if (v->fs == fs && v->drop == drop && v->um == um && v->sm == sm && v->af == af) return v->m;
     uint32_t *code = fs->code; size_t nw = fs->nw; uint32_t *own = NULL;
     if (drop) { size_t n2; uint32_t *c2 = spv_drop_inputs(code, nw, drop, &n2); if (c2) { own = c2; code = c2; nw = n2; } }
     if (um | sm) { size_t n2; uint32_t *c2 = spv_int_outputs(code, nw, um, sm, &n2); if (c2) { free(own); own = c2; code = c2; nw = n2; } else NRED_ONCE(45, "shader %s: float outputs into integer targets could not be rewritten", fs->hex); }
+    if (af) { size_t n2; uint32_t *c2 = spv_alpha_test(code, nw, af, &n2);
+        if (c2) { free(own); own = c2; code = c2; nw = n2; unsigned n = ++g_alpha_n; if (n == 1 || n == 16 || n == 128) NLOG("alpha test: %u pixel shader variants made so far (the last: %s, function %d)", n, fs->hex, af); }
+        else NRED_ONCE(262, "shader %s: under an alpha test with no float colour output 0 to read: the test left out", fs->hex); }
     VkShaderModule m = fs->mod;
-    if (own) { VkShaderModuleCreateInfo ci = { .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = nw * 4, .pCode = own }; if (nrv.vkCreateShaderModule(N.dev, &ci, NULL, &m)) m = fs->mod; free(own); }
+    if (own) { spv_dump(own, nw * 4); VkShaderModuleCreateInfo ci = { .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = nw * 4, .pCode = own }; if (nrv.vkCreateShaderModule(N.dev, &ci, NULL, &m)) m = fs->mod; free(own); }
     if (getenv("DM_NR_LOGVAR")) NLOG("fragment %s variant: inputs dropped %#llx, uint outputs %#x, sint outputs %#x", fs->hex, (unsigned long long)drop, um, sm);
-    fvar *v = calloc(1, sizeof *v); v->fs = fs; v->drop = drop; v->um = um; v->sm = sm; v->m = m; v->next = g_fvars; g_fvars = v;
+    fvar *v = calloc(1, sizeof *v); v->fs = fs; v->drop = drop; v->um = um; v->sm = sm; v->af = af; v->m = m; v->next = g_fvars; g_fvars = v;
     return m;
 }
 // a vertex format of the same size and components in the numeric type an input wants (0 float, 1 unsigned, 2 signed); as it is when there is none
@@ -804,6 +865,7 @@ static VkPipeline pso_make(const nr_pkey *k) {
                              VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK, VK_DYNAMIC_STATE_STENCIL_REFERENCE };
     VkPipelineDynamicStateCreateInfo dy = { .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, .dynamicStateCount = 7, .pDynamicStates = dyn };
     VkPipelineShaderStageCreateInfo st[5]; uint32_t nst = 0; uint64_t written = vs->out_mask;
+    int af = nr_alpha_test_on() && k->pad_[2] >= 1 && k->pad_[2] <= 7 ? k->pad_[2] : 0; uint32_t aref = k->aref; VkSpecializationMapEntry ame = { NR_ALPHA_SPEC, 0, 4 }; VkSpecializationInfo asi = { 1, &ame, 4, &aref };   // (the alpha test's reference)
     uint32_t lval = k->pad_[1] ? (uint32_t)k->pad_[1] - 1 : 0; VkSpecializationMapEntry lme = { NR_LAYER_SPEC, 0, 4 }; VkSpecializationInfo lsi = { 1, &lme, 4, &lval };   // (DM_GR_LAYERED)
     for (int i = 2; i <= 4; i++) if (pr->sh[i]) written = pr->sh[i]->out_mask;   // (the last stage before the fragment one)
     if (k->tfcap == 2) {   // a capture as points (nr_tfp.c): the point variant, and the fragment shader copying its outputs into the targets
@@ -817,14 +879,14 @@ static VkPipeline pso_make(const nr_pkey *k) {
     } else
     for (int i = 0; i < 5; i++) { nr_shader *s = pr->sh[i]; if (!s || (i == 1 && k->discard)) continue;
         if ((i == 2 && !N.geom) || ((i == 3 || i == 4) && !N.tess)) { NRED_ONCE(44, "a program with a geometry / tessellation stage this device lacks: not drawn"); return VK_NULL_HANDLE; }
-        VkShaderModule m = i == 1 ? frag_module(s, written, k->cfmt) : s->mod;
+        VkShaderModule m = i == 1 ? frag_module(s, written, k->cfmt, af) : s->mod;
         if (i == 0 && glv) m = s->glmod;   // (GL depth on a GPU without clip control: the vertex stage's variant)
         int lay = i == 0 && k->pad_[1] && !pr->sh[2] && !pr->sh[3] && !pr->sh[4];   // (DM_GR_LAYERED: the draw's layer from the specialization constant)
         if (i == 0) { uint64_t vdrop = 0;   // (outputs the fragment stage never reads; a program with tessellation / geometry stages keeps them all)
             if (vdrop_on() && pr->sh[1] && !k->discard && !pr->sh[2] && !pr->sh[3] && !pr->sh[4]) vdrop = s->out_mask & ~pr->sh[1]->in_mask;
             if (raw_u | raw_s | vdrop | lay) { VkShaderModule rm = vraw_module(s, glv, raw_u, raw_s, vdrop, lay); if (rm) m = rm; else if (lay) return VK_NULL_HANDLE; } }   // (its integer-read / fewer-outputs / layer variant)
         if (i == 0 && k->pad_[1] && !lay) { NRED_ONCE(219, "DM_GR_LAYERED: a layered draw with geometry / tessellation stages: not drawn"); return VK_NULL_HANDLE; }
-        st[nst++] = (VkPipelineShaderStageCreateInfo){ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = s->vkstage, .module = m, .pName = "main", .pSpecializationInfo = lay ? &lsi : NULL }; }
+        st[nst++] = (VkPipelineShaderStageCreateInfo){ .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = s->vkstage, .module = m, .pName = "main", .pSpecializationInfo = lay ? &lsi : i == 1 && af ? &asi : NULL }; }
     VkPipelineTessellationStateCreateInfo ts = { .sType = VK_STRUCTURE_TYPE_PIPELINE_TESSELLATION_STATE_CREATE_INFO, .patchControlPoints = 3 };
     VkFormat dsf = (VkFormat)k->dfmt;
     VkPipelineRenderingCreateInfo ri = { .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO, .colorAttachmentCount = ncb, .pColorAttachmentFormats = cf,

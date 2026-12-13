@@ -12,12 +12,14 @@ int g_gr_game;
 //   is mapping a buffer reach it through the pointer they already load, redirected here (the user's choice, 2026-12-01). Scarlet / Violet: their GOT entry
 //   main+0x46d8da8 (to the SDK direct table's nvnBufferMap slot) points at gr_bufmap_slot instead; Legends: Arceus: GF's table entry main+0x42f0470 is
 //   rewritten after the game fills its table (arc2_device_init)
+// Scarlet / Violet's GOT entry is relocated data (R_AARCH64_RELATIVE): it is written in gr_relocated, which the loader calls once relocation is done. Written in
+//   gr_set_main before (2026-12-01 .. 12-10), it ran with the patches, before relocation, which put the game's slot back: the 40 gameplay sites kept reaching the
+//   NVN layer through the slot's thunk (Scarlet's field: ~80 nvnBufferMap a frame in the "[nvn] frame N" lines)
 void *gr_buffer_map(void *buf);
 void *gr_buffer_map(void *buf) { return GR_HLE(nvnBufferMap, void *(*)(void *))(buf); }
 void *gr_bufmap_slot = (void *)gr_buffer_map;
 void gr_set_main(uint8_t *base, int game) {
     g_gr_main = base; g_gr_game = game;
-    if (game == 4) *(void **)(void *)(base + 0x46d8da8) = &gr_bufmap_slot;
     // (Switch 2 program: its GOT entry main+0x39be8e8, read from main.bin: it holds main+0x3b097b8, table B's nvnBufferMap variable, as Switch 1's did main+0x475ce48. 9 of
     //   its 20 BufferMap calls go through it; the other 11 load the variable directly, which the game's own filler sets to the host's nvnBufferMap: the same function)
     // (written after relocation, gr_after_reloc: this runs from map_image, before it, and the Switch 2 main's DT_RELR adds the base to what the slot holds: a pointer
@@ -26,6 +28,14 @@ void gr_set_main(uint8_t *base, int game) {
 void gr_after_reloc(void);
 void gr_after_reloc(void) {
     if (g_gr_main && g_gr_game == 5) *(void **)(void *)(g_gr_main + 0x39be8e8) = &gr_bufmap_slot;
+}
+void gr_relocated(void);
+void gr_relocated(void) {
+    if (g_gr_game != 4 || !g_gr_main) return;
+    void **got = (void **)(void *)(g_gr_main + 0x46d8da8);
+    if (*got != (void *)(g_gr_main + 0x475ce48)) { LOG("[RED] [gr] Scarlet / Violet: the GOT entry main+0x46d8da8 is %p, not the nvnBufferMap slot: left alone", *got); return; }
+    *got = &gr_bufmap_slot;
+    LOG("[gr] Scarlet / Violet: the gameplay code's nvnBufferMap (GOT main+0x46d8da8) goes to the game renderer");
 }
 // Game 5 (Scarlet's Switch 2 program): a Switch 1 4.0.0 main offset -> the Switch 2 main's, from the map (gr_s2_addr.inc, sorted by the Switch 1 offset). The ported
 //   host functions use only rows checked one by one (s2/notes.md, phase 2); one missing is a porting error, so it stops the game rather than call a wrong address
