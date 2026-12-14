@@ -1249,9 +1249,9 @@ static int gr_hooks(module_t *m, int64_t p0, int64_t p1) { return gr_hooks_game(
 //   measured frame time (over 16.67 / 33.33 / 50 / 66.67 ms: 1 / 2 / 3 / 4), the present interval staying the same; the step itself is the frame-time table's
 //   entry max(that, index) (main+0x308bb88: 16666667, 33333334, ..., read through GOT +0x39b4ce0 at +0x1813c), so game time stays real time.
 //   Ours (DM_PAL_S2_FPS=0: the game's own, nothing written):
-//   - 60 (DM_FPS_TARGET 60 or Dynamic): the game's own 60, with its variable step on (+0x18048 → MOV W10, #1): a frame the phone draws late moves the game on
+//   - (not used since 12-14, the Switch 2 program is always locked 30) 60: the game's own 60, with its variable step on (+0x18048 → MOV W10, #1): a frame the phone draws late moves the game on
 //     by the time it took instead of slowing it down (only this read: the second read of +0x21 at +0x1808c, the game's own long-frame rule, stays as it is);
-//   - otherwise (30, Auto, unset): locked 30, the Switch 1 game's own mode: index 1 (+0x18044 → MOV W21, #1): present interval 2, step 33.33 ms.
+//   - always: locked 30, the Switch 1 game's own mode: index 1 (+0x18044 → MOV W21, #1): present interval 2, step 33.33 ms.
 //   Both words are checked first; another build or code that differs is left alone
 static int pal_s2_fps(module_t *m, int64_t p0, int64_t p1) {
     const char *e = getenv("DM_PAL_S2_FPS"); if (e && !strcmp(e, "0")) return 0;
@@ -1259,10 +1259,9 @@ static int pal_s2_fps(module_t *m, int64_t p0, int64_t p1) {
     static const struct { uint64_t off; uint32_t orig, ours; } S[2] = { { 0x18044, 0x39c08155u, 0x52800035u }, { 0x18048, 0x3940854au, 0x5280002au } };
     for (int i = 0; i < 2; i++) { uint32_t w; if (S[i].off + 4 > m->text_end || overlaps_rewrite(m, S[i].off, 4, p0, p1)) return 0;
         memcpy(&w, m->base + S[i].off, 4); if (w != S[i].orig) { LOG("[RED] %s: Switch 2 frame rate: +%#llx differs from build e91d29b5's code: left as the game's own", m->name, (unsigned long long)S[i].off); return 0; } }
-    int sixty = pfps_wanted(getenv("DM_FPS_TARGET")), k = sixty ? 1 : 0;
-    memcpy(m->base + S[k].off, &S[k].ours, 4); mod_page_note(m, S[k].off, 4);
-    LOG("%s: Switch 2 program: %s", m->name, sixty ? "60 fps, the game's own, with its variable step on (+0x18048): late frames keep game time real"
-                                              : "locked 30 fps: frame-time index 1 (+0x18044): present interval 2, step 33.33 ms (DM_FPS_TARGET=60 for the game's own 60)");
+    // Always locked 30 (12-14): DM_FPS_TARGET / Dynamic are not read here, so a 60 left in env.txt by the Switch 1 games never reaches the Switch 2 program
+    memcpy(m->base + S[0].off, &S[0].ours, 4); mod_page_note(m, S[0].off, 4);
+    LOG("%s: Switch 2 program: locked 30 fps: frame-time index 1 (+0x18044): present interval 2, step 33.33 ms (60 is not offered)", m->name);
     return 1;
 }
 static int builtin_patches(module_t *m, uint64_t lim, int64_t p0, int64_t p1, int modded) {
