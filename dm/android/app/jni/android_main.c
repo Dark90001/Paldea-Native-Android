@@ -1520,13 +1520,16 @@ static void heat_guard(void) {
 //   where the player left that setting on its default. Ten calm minutes at the game's full size, CPU and GPU under half the budget, take it back for the start after
 static int lite_was(void) { char p[1100], cur[8] = ""; snprintf(p, sizeof p, "%s/auto_lite.txt", g_files); FILE *f = fopen(p, "r"); if (f) { if (!fgets(cur, sizeof cur, f)) cur[0] = 0; fclose(f); } return cur[0] == '1'; }
 static void lock30_lite(int on, double fps, double gpu, double cpu, double budget) {
+    // Not on Scarlet / Violet (12-14): the draw distance patch is Sword / Shield's only, so the one change left was 512 x 512 shadow maps (blocky dark squares on
+    //   hair up close, a POCO X6 player's Sword report), with no Shadows setting in this menu to take it back
+    if (DM_PORT_PALDEA) return;
     if (lite_was() == on) return;
     char p[1100]; snprintf(p, sizeof p, "%s/auto_lite.txt", g_files); FILE *f = fopen(p, "w"); if (!f) return; fputs(on ? "1\n" : "\n", f); fclose(f);
     fprintf(stderr, on ? "fps guard: %.1f fps even at the lightest 3D render scale (GPU %.1f ms, game thread %.1f ms of %.1f): lighter shadows and draw distance 75 %% from the next start (Settings -> Graphics overrides them)\n"
                        : "fps guard: steady at the full picture with room to spare (%.1f fps; GPU %.1f ms, game thread %.1f ms of %.1f): the game's own shadows and draw distance again from the next start\n", fps, gpu, cpu, budget);
 }
 static void lite_boot(void) {   // at start, after fps_guard_init: what lock30_lite remembered, under the player's own choices
-    if (g_fps_guard != 30 || !lite_was()) return;
+    if (DM_PORT_PALDEA || g_fps_guard != 30 || !lite_was()) return;   // (Scarlet / Violet: an auto_lite.txt left by an earlier version is ignored, lock30_lite)
     const char *sh = getenv("DM_SHADOWS"), *dd = getenv("DM_DRAW_DIST"); int a = 0, b = 0;
     if (!sh || !*sh) { setenv("DM_SHADOWS", "low", 1); a = 1; }
     if (!dd || !*dd || atoi(dd) == 100) { setenv("DM_DRAW_DIST", "75", 1); b = 1; }
