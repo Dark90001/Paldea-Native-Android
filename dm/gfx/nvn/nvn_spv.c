@@ -300,6 +300,56 @@ uint32_t *spv_layer_out(const uint32_t *code, size_t words, uint32_t spec_id, si
     o[3] = nb; *out_words = w; return o;
 }
 
+// A shader's gl_Layer writes made less a specialization constant (int, SpecId spec_id, default 0: the value unchanged): Arm's own Mali driver (r44p1) draws a layered
+//   pass's primitives into its first 8 layers only and drops the rest (a standalone test on a Mali-G720, 12-15). Violet / Scarlet / Z-A fill their 32-slice colour-
+//   grading table in one such draw: slices 8 to 31 stayed empty and every scene came out dark. The engine draws it once a group of 8 slices instead, each group's
+//   pass attached from its first slice and the pipeline given that slice as the constant (nvn_vk.c layer_cap). Only the Layer store changes: the flat varying
+//   spv_layer_varying adds (what the fragment shader reads) keeps the value as written. NULL: no stage that writes Layer, a form this does not handle (Layer in a
+//   block or through an access chain, not a 32-bit int), or the SpecId taken
+uint32_t *spv_layer_bias(const uint32_t *code, size_t words, uint32_t spec_id, size_t *out_words) {
+    if (words < 5 || code[0] != 0x07230203u) return NULL;
+    uint32_t bound = code[3]; if (!bound || bound > (1u << 22)) return NULL;
+    int model = -1; uint32_t lv = 0, pt = 0, ti = 0; int member = 0, chain = 0, stores = 0;
+    for (size_t i = 5; i < words;) { uint32_t n = code[i] >> 16, op = code[i] & 0xffff; if (!n || i + n > words) return NULL; const uint32_t *x = code + i;
+        if (op == OpEntryPoint && n >= 3 && model < 0) model = (int)x[1];
+        else if (op == OpDecorate && n >= 4 && x[2] == DecBuiltIn && x[3] == 9) lv = x[1];
+        else if (op == 72 /* OpMemberDecorate */ && n >= 5 && x[3] == DecBuiltIn && x[4] == 9) member = 1;
+        else if (op == OpDecorate && n >= 4 && x[2] == 1 /* SpecId */ && x[3] == spec_id) return NULL;
+        i += n; }
+    if (member || !lv || (model != 0 && model != 2 && model != 3)) return NULL;   // (vertex, tessellation evaluation, geometry)
+    for (size_t i = 5; i < words;) { uint32_t n = code[i] >> 16, op = code[i] & 0xffff; const uint32_t *x = code + i;
+        if (op == OpVariable && n >= 4 && x[2] == lv) pt = x[1];
+        else if ((op == 65 || op == 66 || op == 67) && n >= 4 && x[3] == lv) chain = 1;
+        else if (op == 62 /* OpStore */ && n >= 3 && x[1] == lv) stores++;
+        i += n; }
+    if (!pt || chain || !stores) return NULL;
+    for (size_t i = 5; i < words;) { uint32_t n = code[i] >> 16, op = code[i] & 0xffff; const uint32_t *x = code + i;
+        if (op == OpTypePointer && n == 4 && x[1] == pt) ti = x[3];
+        i += n; }
+    { int ok = 0; for (size_t i = 5; ti && i < words;) { uint32_t n = code[i] >> 16, op = code[i] & 0xffff; const uint32_t *x = code + i;
+          if (op == OpTypeInt && n == 4 && x[1] == ti && x[2] == 32) ok = 1;
+          i += n; }
+      if (!ok) return NULL; }
+    uint32_t nb = bound, spc = nb++;
+    size_t cap = words + 16 + 6 * (size_t)stores; uint32_t *o = malloc(sizeof(uint32_t) * cap); if (!o) return NULL;
+    memcpy(o, code, 20); size_t w = 5; int decs = 0, consts = 0;
+    for (size_t i = 5; i < words;) { uint32_t n = code[i] >> 16, op = code[i] & 0xffff; const uint32_t *x = code + i;
+        if (!decs && (op == OpDecorate || op == 72 || op == 73 /* OpDecorationGroup */ || op == 332 /* OpDecorateId */)) {
+            o[w++] = 4u << 16 | OpDecorate; o[w++] = spc; o[w++] = 1; o[w++] = spec_id; decs = 1; }
+        if (op == 54 /* OpFunction */ && !consts) {
+            if (!decs) { free(o); return NULL; }
+            o[w++] = 4u << 16 | 50 /* OpSpecConstant */; o[w++] = ti; o[w++] = spc; o[w++] = 0; consts = 1; }
+        if (op == 62 && n >= 3 && x[1] == lv) {   // OpStore Layer v: t = v - bias; OpStore Layer t (memory operands kept)
+            uint32_t t = nb++;
+            o[w++] = 5u << 16 | 130 /* OpISub */; o[w++] = ti; o[w++] = t; o[w++] = x[2]; o[w++] = spc;
+            o[w++] = n << 16 | 62; o[w++] = lv; o[w++] = t; for (uint32_t k = 3; k < n; k++) o[w++] = x[k];
+            i += n; continue; }
+        memcpy(o + w, x, 4 * n); w += n; i += n;
+    }
+    if (!consts) { free(o); return NULL; }
+    o[3] = nb; *out_words = w; return o;
+}
+
 // ---- Clean-up for strict drivers (Adreno): the translator declares capabilities every shader of a stage gets, whether it uses them or not ----
 // Also (Vulkan 1.0 baseline, every device): the subgroup capabilities (Vote / Ballot / Shuffle: every translated shader declares them, none of 77,002 Sword / Shield
 //   shaders uses one; a Vulkan 1.1 driver need only support them in the stages its subgroupSupportedStages lists, Adreno 6xx not the vertex stage) and ImageGatherExtended
