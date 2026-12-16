@@ -62,7 +62,7 @@ def xlate_tool(a):
         p = os.path.join(a.bin, 'dmsh_xlate_' + gen.replace('-', '_'))
         if not os.path.exists(p): raise RuntimeError(f'this app has the shader tools of chain generation {gen} but not its translator ({os.path.basename(p)})')
         return p
-    return xlate_tool(a)
+    return os.path.join(a.bin, 'dmsh_xlate')
 
 def write_runtime_shader_map(found_map, profile_map, output):
     """Use shader locations found in this dump, retaining profile slots for runtime-captured shaders."""
