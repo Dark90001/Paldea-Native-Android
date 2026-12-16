@@ -377,6 +377,12 @@ public final class GameMenu {
             slider(a, t(a, "Draw distance"), "DM_DRAW_DIST", 50, 200, 100, v -> v == 100 ? t(a, "the game's own (100 %)") : v + " %");
             note(a, t(a, "How far grass and field details are drawn (from the next start). Lower: lighter and cooler. Higher: more detail in the distance, heavier on the GPU."));
         }
+        // Scarlet / Violet: one shadow cascade instead of two (loader.c pal_quality DM_PAL_CASCADES, the quality tier's on mid and low phones). "0": the game's own two,
+        //   kept over the tier's (quality_tier.h qt_may_set keeps any value the player set), from the next start. Not for a Switch 2 program (title ID 04...)
+        else if (GameSettings.paldea(a) && !GameSettings.game(a)[0].toUpperCase(java.util.Locale.ROOT).startsWith("04"))
+            choice(a, "DM_PAL_CASCADES", t(a, "Shadows"), new String[][] { { "", t(a, "Auto"), t(a, "Auto: as the game is made on a fast phone, lighter on the others (from the next start)") },
+                { "0", t(a, "Normal"), t(a, "Normal: as the game is made, shadows far into the distance (from the next start)") },
+                { "1", t(a, "Low"), t(a, "Low: one shadow cascade, lighter on the GPU: shadows end nearer you (from the next start)") } });
         // the shaders this phone knows, built before the game starts (nvn_vk.c DM_VK_PREWARM): from the next start
         if (oldEngine(a)) choice(a, "DM_VK_PREWARM", t(a, "Shaders at start"), new String[][] {
             { "", t(a, "All before playing"), t(a, "Every shader this phone has used is built before the game starts, on all cores: a short wait, then nothing missing or stuttering") },
