@@ -23,7 +23,7 @@
 **Steps:**
 
 1. Install `PaldeaNative-v1.1.apk` from [Releases](https://github.com/simipoB/Paldea-Native-Android/releases/latest).
-2. Open the app and tap **Choose game files**. Pick the base game, the 4.0.0 update and any DLC (`.nsp` or `.xci`). You can pick them all at once. Compressed files (`.nsz`, `.xcz`) must be decompressed first.
+2. Open the app and tap **Choose game files**. Pick the base game, the 4.0.0 update and any DLC (`.nsp` or `.xci`). You can pick them all at once. Compressed files (`.nsz`, `.xcz`) must be decompressed first. A dump in one `.nup` file (from a Switch 2 console) works too: choose it alone, no keys needed. That includes **Pokémon Scarlet, Switch 2 Edition** (experimental, locked 30 fps).
 3. Tap **Choose keys** and pick your `prod.keys` (add `title.keys` if your dump needs it). Your keys stay in the app's private storage and are never uploaded.
 4. Tap **Set up the game**. Setup detects Scarlet or Violet from your files. When it finishes, the game starts.
 
