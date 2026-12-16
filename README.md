@@ -116,6 +116,8 @@ Only the Galaxy S25+ was tested for 1.1. Reports from other phones help a lot.
 
 ## Reporting a problem
 
+Something not working? Start with the [troubleshooting guide](docs/TROUBLESHOOTING.md): fixes by phone type (Adreno, Mali, Xclipse, PowerVR).
+
 [Open an issue](https://github.com/simipoB/Paldea-Native-Android/issues) with your phone model, GPU, Android version, the graphics driver you use, and the log:
 
 - **Easiest:** ☰ → System → **Make a debug report** puts the logs and your phone's GPU and driver details into one ZIP in `Download/` and opens a GitHub issue with them filled in. No game files or saves are included.
