@@ -3974,7 +3974,7 @@ static vshader *shader_load(const uint8_t key[8], int st, const char *live) {
         if (((im | om) >> g_layer_loc) & 1) { size_t nw; uint32_t *c2 = spv_layer_varying(code, ns / 4, (uint32_t)g_layer_loc, &nw); if (c2) { free(c2); RED_ONCE(167, "shader %s: gl_Layer left as the built-in: the shader uses location %d itself", hex, g_layer_loc); } }
         else { size_t nw; uint32_t *c2 = spv_layer_varying(code, ns / 4, (uint32_t)g_layer_loc, &nw);
             if (c2) { free(code); code = c2; ns = nw * 4; if (!atomic_fetch_add(&g_layer_n, 1)) VLOG("gl_Layer: shader %s is the first passing it as a varying", hex);
-                if (g_layer_cap && spst != 4 && (c2 = spv_layer_bias(code, ns / 4, SPV_LAYER_BIAS_SPEC_ID, &nw))) { free(code); code = c2; ns = nw * 4; s->lbias = 1; } } } }   // (layered passes in groups: lsplit_draw)
+                if (g_layer_cap && spst != 4 && (c2 = spv_layer_bias(code, ns / 4, SPV_LAYER_BIAS_SPEC_ID, (uint32_t)g_layer_cap, &nw))) { free(code); code = c2; ns = nw * 4; s->lbias = 1; } } } }   // (layered passes in groups: lsplit_draw)
     if (st == 0 && glcode) {
         size_t nw;
         if (s->shift) spv_rebind(glcode, ngl / 4, s->shift);
@@ -3995,7 +3995,7 @@ static vshader *shader_load(const uint8_t key[8], int st, const char *live) {
         c2 = spv_init_outputs(glcode, ngl / 4, &nw); if (c2) { free(glcode); glcode = c2; ngl = nw * 4; }
         if (g_layer_loc >= 0) { uint64_t im, om; spv_io_masks(glcode, ngl / 4, &im, &om);
             if (!(((im | om) >> g_layer_loc) & 1) && (c2 = spv_layer_varying(glcode, ngl / 4, (uint32_t)g_layer_loc, &nw))) { free(glcode); glcode = c2; ngl = nw * 4;
-                if (s->lbias && (c2 = spv_layer_bias(glcode, ngl / 4, SPV_LAYER_BIAS_SPEC_ID, &nw))) { free(glcode); glcode = c2; ngl = nw * 4; } } }
+                if (s->lbias && (c2 = spv_layer_bias(glcode, ngl / 4, SPV_LAYER_BIAS_SPEC_ID, (uint32_t)g_layer_cap, &nw))) { free(glcode); glcode = c2; ngl = nw * 4; } } }
         if (g_yflip && (c2 = spv_flip_y(glcode, ngl / 4, &nw))) { free(glcode); glcode = c2; ngl = nw * 4; }
         { spv_res gres[64]; int gnr = 0, gst; uint32_t gls[3]; if (spv_reflect(glcode, ngl / 4, gres, 64, &gnr, s->glin, 32, &s->nglin, &gst, gls)) s->nglin = 0; }
         if (!g_drawp) { nw = ngl / 4; glcode = dp_fix(s, glcode, &nw, hex); ngl = nw * 4; }
@@ -6380,7 +6380,7 @@ static int lsplit_draw(const p_draw *dw, const p_draw_idx *di) {
     for (int i = 0; i < 5; i++) if (i != 1 && pr->sh[i] && pr->sh[i]->lbias) lb = 1;
     if (!lb || !pass_begin() || P.layers <= (uint32_t)g_layer_cap) return 0;   // (the pass draw_ would draw it in: begun here, its clears taken by its load ops)
     uint32_t n = P.layers; pass_end();
-    for (uint32_t g = 0; g * (uint32_t)g_layer_cap < n; g++) { g_lsplit = g + 1; draw_one(dw, di); pass_end(); }
+    for (uint32_t g = 0; g * (uint32_t)g_layer_cap < n; g++) { g_lsplit = g + 1; draw_one(dw, di); pass_end(); barrier_all(CB()); }   // (a barrier after each group: its slices stored before the next pass on the image loads; without, Arm's driver hung the GPU now and then, Lumiose 12-15)
     g_lsplit = 0; g_lsplit_n++;
     { static int said; if (!said++) VLOG("layered passes: a draw into %u layers (vertex %s) drawn %d layers at a time", n, pr->sh[0] ? pr->sh[0]->key : "-", g_layer_cap); }
     return 1;

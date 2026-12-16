@@ -785,7 +785,7 @@ static void draw(const p_draw *dw, const p_draw_idx *di) {
     nr_prog *pr = cur_prog(); if (!pr || !pr->sh[0]) { g_skips++; NRED_ONCE(73, "a draw without a vertex shader"); return; }
     if (!g_nr_lsplit && nr_layer_cap() && pr->sh[0]->lbias && !pr->sh[2] && !pr->sh[3] && !pr->sh[4] && pass_begin() && P.layers > (uint32_t)nr_layer_cap()) {   // (nr_layer_cap: the draw once a group of layers, each in a pass of its own; the next draw begins the whole pass again)
         uint32_t n = P.layers; pass_end();
-        for (uint32_t g = 0; g * (uint32_t)nr_layer_cap() < n; g++) { g_nr_lsplit = g + 1; draw(dw, di); pass_end(); }
+        for (uint32_t g = 0; g * (uint32_t)nr_layer_cap() < n; g++) { g_nr_lsplit = g + 1; draw(dw, di); pass_end(); bar_full(CB()); }   // (a barrier after each group: its slices stored before the next pass on the image loads; without, Arm's driver hung the GPU now and then, Lumiose 12-15)
         g_nr_lsplit = 0; { static int said; if (!said++) NLOG("layered passes: a draw into %u layers (vertex %s) drawn %d layers at a time", n, pr->sh[0]->hex, nr_layer_cap()); }
         return; }
     int prim = dw ? dw->prim : di->prim;

@@ -167,7 +167,7 @@ static int layer_varying(uint32_t **code, size_t *ns, const char *hex) {
     uint32_t *c2 = spv_layer_varying(*code, *ns / 4, (uint32_t)loc, &nw); if (!c2) return 0;
     if (((im | om) >> loc) & 1) { free(c2); NRED_ONCE(247, "shader %s: gl_Layer left as the built-in: the shader uses location %d itself", hex, loc); return 0; }
     free(*code); *code = c2; *ns = nw * 4;
-    if (nr_layer_cap() && (c2 = spv_layer_bias(*code, *ns / 4, SPV_LAYER_BIAS_SPEC_ID, &nw))) { free(*code); *code = c2; *ns = nw * 4; return 2; }
+    if (nr_layer_cap() && (c2 = spv_layer_bias(*code, *ns / 4, SPV_LAYER_BIAS_SPEC_ID, (uint32_t)nr_layer_cap(), &nw))) { free(*code); *code = c2; *ns = nw * 4; return 2; }
     return 1;
 }
 static void patch(uint32_t **code, size_t *ns, uint32_t *(*f)(const uint32_t *, size_t, size_t *)) {

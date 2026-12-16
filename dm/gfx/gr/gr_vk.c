@@ -1266,7 +1266,7 @@ int gr_vk_draw(gr_vk_cb *c, const gr_draw_state *S, const gr_bindings *B, const 
 static int gr_lsplit(gr_vk_cb *c, const gr_draw_state *S, const gr_bindings *B, const p_draw *dw, const p_draw_idx *di) {
     p_set_rt rt = g_pass_rt; uint32_t n = P.layers; int r = 0;
     gr_vk_pass_end();
-    for (uint32_t g = 0; g * (uint32_t)nr_layer_cap() < n; g++) { g_nr_lsplit = g + 1; if (pass_begin_(&rt, NULL, 0, NULL)) { r |= gr_vk_draw(c, S, B, dw, di); gr_vk_pass_end(); } }
+    for (uint32_t g = 0; g * (uint32_t)nr_layer_cap() < n; g++) { g_nr_lsplit = g + 1; if (pass_begin_(&rt, NULL, 0, NULL)) { r |= gr_vk_draw(c, S, B, dw, di); gr_vk_pass_end(); gbar_full(PRI()); } }   // (a barrier after each group: its slices stored before the next pass on the image loads; without, Arm's driver hung the GPU now and then, Lumiose 12-15)
     g_nr_lsplit = 0; pass_begin_(&rt, NULL, 0, NULL);
     { static int said; if (!said++) NLOG("[gr] layered passes: a draw into %u layers drawn %d layers at a time", n, nr_layer_cap()); }
     return r;
