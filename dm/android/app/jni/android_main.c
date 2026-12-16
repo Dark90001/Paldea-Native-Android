@@ -824,7 +824,7 @@ static void quality_tier(void) {
     g_qt_tier = tier;
     int game = DM_PORT_ARCEUS ? QT_ARCEUS : DM_PORT_PALDEA ? QT_PALDEA : QT_GALAR;
     const char *la = getenv("DM_LITE_AUTO"); int lite = la && !strcmp(la, "1");
-    struct qt_set q[24]; int n = qt_settings(game, tier, p && !strcmp(p->name, "sd8"), q); n += qt_engine_settings(tier, q + n); char set[640] = "", kept[640] = ""; size_t a = 0, b = 0;
+    struct qt_set q[24]; int n = qt_settings(game, tier, p && !strcmp(p->name, "sd8"), q); n += qt_engine_settings(game, tier, q + n); char set[640] = "", kept[640] = ""; size_t a = 0, b = 0;
     // the native renderer's automatic resolution, unless the player fixed one (DM_NR_RES_SCALE in env.txt, DM_RES_FIXED=1, or a percentage on the 3D render
     //   scale slider, DM_RES_CAP: held exactly). From 12-06 to 12-12 the slider was only auto's ceiling, and players found it did nothing (a phone with room
     //   already ran at 100 %, so lowering it was the only change it could make, and that only at the next drop). Its Auto position keeps the automatic scale;

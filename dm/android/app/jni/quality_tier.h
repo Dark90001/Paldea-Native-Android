@@ -52,7 +52,8 @@ static int qt_settings(int game, int tier, int sd8, struct qt_set *out) {
         if (low) { out[n++] = (struct qt_set){ "DM_ARC_CASCADES", "1" }; out[n++] = (struct qt_set){ "DM_ARC_SHADOW", "512" }; }
         break;
     case QT_PALDEA:
-        out[n++] = (struct qt_set){ "DM_PAL_CASCADES", "1" };
+        // not one cascade (DM_PAL_CASCADES=1) nor the lighter shadow filters (below) any more (12-16): with both, mid phones drew hair with blocky shadow squares
+        //   (a player's screenshots; the tester's Xiaomi 14T Pro ran exactly these two). The game's own shadows on every tier; Shadows -> Low still picks one cascade
         if (low) out[n++] = (struct qt_set){ "DM_PAL_DYNRES_MIN", "0.5" };
         break;
     }
@@ -61,7 +62,7 @@ static int qt_settings(int game, int tier, int sd8, struct qt_set *out) {
     out[n++] = (struct qt_set){ "DM_NR_TEX_LOD_MIN", low ? "512" : "1024" };
     // lighter shadow filters (nr_shader.c DM_NR_LIGHT_SHADERS: half the taps; Sword / Shield's forward materials 10 -> 6 samples, Legends: Arceus's shadow mask and
     //   lit passes 16 -> 8), every game; only shadow edges a little coarser
-    out[n++] = (struct qt_set){ "DM_NR_LIGHT_SHADERS", "1" };
+    if (game != QT_PALDEA) out[n++] = (struct qt_set){ "DM_NR_LIGHT_SHADERS", "1" };   // (Scarlet / Violet: not, see above)
     return n;
 }
 // The native renderer's automatic resolution (nr_tex.c DM_NR_RES_SCALE=auto: down in steps while the GPU is over the frame's budget, back up to 100 % with room),
@@ -80,14 +81,14 @@ static int qt_res_settings(int tier, struct qt_set *out) {
 // The engine's own work-savers, every tier (12-07, the user: on by default): loads left out (gr_vk.c DM_GR_LOADSKIP), eco CPU placement (android_main.c
 //   DM_CPU_ECO), pre-rotation (nr_api.c DM_NR_PRETRANSFORM), the swapchain at most 1080 rows (DM_NR_SC_LIMIT), 2 audio periods a batch (hle_audren.c
 //   DM_AUDIO_BATCH); top tier also gets the lighter shadow filters (mid / low have them from qt_settings). Each only where the player left it unset
-static int qt_engine_settings(int tier, struct qt_set *out) {
+static int qt_engine_settings(int game, int tier, struct qt_set *out) {
     int n = 0;
     out[n++] = (struct qt_set){ "DM_GR_LOADSKIP", "1" };
     out[n++] = (struct qt_set){ "DM_CPU_ECO", "1" };
     out[n++] = (struct qt_set){ "DM_NR_PRETRANSFORM", "1" };
     out[n++] = (struct qt_set){ "DM_NR_SC_LIMIT", "1080" };
     out[n++] = (struct qt_set){ "DM_AUDIO_BATCH", "2" };
-    if (tier == QT_TOP) out[n++] = (struct qt_set){ "DM_NR_LIGHT_SHADERS", "1" };
+    if (tier == QT_TOP && game != QT_PALDEA) out[n++] = (struct qt_set){ "DM_NR_LIGHT_SHADERS", "1" };   // (Scarlet / Violet: the game's own shadow filters, qt_settings)
     // mid / low: fragment float maths at 16 bits where the range guard allows (nr_shader.c DM_NR_FS_RELAXED=2, nvn_spv.c spv_relaxed: positions, depth, coordinates,
     //   divisions and normalisations stay 32-bit). Mali and mid-range Adreno run 16-bit at about twice the rate; the Adreno 830 gained 1 % (11-24), so top stays as is
     if (tier != QT_TOP) out[n++] = (struct qt_set){ "DM_NR_FS_RELAXED", "2" };
