@@ -89,6 +89,7 @@ Local play works with nearby phones on the same Wi-Fi, or with friends anywhere 
 ## Mods and cheats
 
 - **Mods:** import a mod `.zip` (`romfs/` file replacements, `exefs/*.pchtxt` patches for 4.0.0) and turn mods on or off in ☰ → Mods. **Order and notes** sets the load order (higher wins), warns when two mods replace the same files, and keeps each mod's readme. Shaders that a mod brings are translated before the game starts (a short wait, once). If the game crashes with mods on, they are turned off at the next start.
+- **Mods with their own code** (`exefs/subsdk0`–`subsdk9`, made with exlaunch), such as **Pokémon Compass**: import them like any other mod. The app prepares their code for your phone once before the game starts (a short wait). **Compass needs a new game:** with Compass on, a save made without it shows "save data cannot be loaded". Your save is not changed: turn the mod off to play it again. To keep your current save and start a Compass game, add a player (**Change player** under the game cards, then **Add a player**); each player has a save of their own. Tested on the Galaxy S25+ with Compass 2.1.1.1 on Scarlet 4.0.0 (a new game, up to character creation).
 - **Cheats:** add them by hand or import a cheat `.txt` in ☰ → Cheats.
 
 Mods stay separate from the app: nothing from a mod is bundled with it.

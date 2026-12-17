@@ -663,10 +663,14 @@ public final class GameMenu {
                            : f[1].equals("nobid") ? t(a, "its code patch %s names no game version (@nsobid): not applied", fn)
                            : t(a, "its code patch %s went in only partly (%s lines skipped): the mod may not work, or may crash the game", fn, f[3]);
                 TextView w = text(a, "⚠ " + msg, 13, WARN, false); w.setPadding(0, dp(a, 4), 0, 0); c.addView(w); }
+            // a mod with its own code (exefs/subsdk0-9, an exlaunch plugin such as Pokémon Compass): on the S25+ (12-17) Compass started a new game but refused a save
+            //   made without it ("save data cannot be loaded"; the save itself was left unchanged), so say so before the player turns it on
+            if (hasCodePlugin(m)) { TextView w = text(a, "ⓘ " + t(a, "This mod adds its own code. Mods like this (Pokémon Compass, for example) may need a new game: a save made without the mod may not load while it is on. Your save is not changed: turn the mod off to play it again."), 13, SUB, false); w.setPadding(0, dp(a, 4), 0, 0); c.addView(w); }
             c.setOnClickListener(v -> { if (m.renameTo(new File(m.getParentFile(), on ? "-" + plain(m) : plain(m)))) RESTART.add("mods"); redraw(); });
         }
         note(a, where(a));
     }
+    private static boolean hasCodePlugin(File mod) { for (int i = 0; i <= 9; i++) if (new File(mod, "exefs/subsdk" + i).isFile()) return true; return false; }   // (android_main.c mods_plugins)
     private static String gameFolder(Activity a) { File d = GameSettings.dir(a); return d.equals(GameSettings.root(a)) ? "files" : "files/" + d.getName(); }   // (as Android/data/<package>/ sees it)
     private static String where(Activity a) {
         return t(a, "Put each mod in its own folder in Android/data/%s/%s/mods/ — <mod>/romfs for files, <mod>/exefs for .pchtxt code patches (they must be made for %s %s).",

@@ -1449,7 +1449,17 @@ int mod_page_open(const module_t *m, uint64_t pg) {
     for (int k = 0; k < g_nmod_pg; k++) if (g_mod_pg[k].m == m && g_mod_pg[k].pg == pg) return 1;
     return 0;
 }
+// Mod code plugins (exlaunch subsdks, main.c DM_PLUGINS): the modules go into one reserved block in Horizon's order -- a stand-in rtld, main, the plugins, sdk --
+//   since exlaunch finds the modules by walking the address space upwards and takes the first as rtld and the second as main (mem_layout.cpp FindModules); mmap
+//   anywhere hands out addresses downwards, which would put sdk first
+static uint8_t *g_place, *g_place_end;
 static void *map_fixed_or_any(uint64_t want, size_t len, const char *name) {
+    if (g_place) {
+        if (want) LOG("[RED] plugins: %s has recompiled code at a fixed address; the plugin may not find the modules in Horizon's order", name);
+        else { size_t step = (len + 0xFFFF) & ~(size_t)0xFFFF;
+               if (g_place + step <= g_place_end) { void *p = mmap(g_place, len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0); if (p != MAP_FAILED) { g_place += step + 0x10000; return p; } }
+               LOG("[RED] plugins: %s does not fit in the block reserved for the modules: mapped anywhere", name); }
+    }
     if (want) { void *p = mmap((void *)(uintptr_t)want, len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_FIXED_NOREPLACE, -1, 0);
         if (p == (void *)(uintptr_t)want) return p;
         if (p != MAP_FAILED) munmap(p, len);
@@ -1497,22 +1507,48 @@ static void map_image(module_t *m, const char *dir) {
 }
 #endif
 
+int g_dm_plugins; uint8_t *g_fake_rtld;   // (hle_svc.c: mod code plugins loaded; the stand-in rtld's three 16 KB pages: code, read-only, data)
 void load_modules(const char *dir, const char **names, int n) {
     // Map everything and parse the symbol tables first, then relocate all at once (cross-module symbols must all be in place first)
     // DM_BOOTPROF: breakdown of ① host loading (milliseconds), to set the upper bound for ③ pre-relocation / mmap
     uint64_t t0 = now_ns(), tm = 0, tp = 0, tg = 0, tr = 0, t;
+    // a name with a folder ("<mod>/exefs/.dm/subsdk9", main.c DM_PLUGINS) is a mod's code plugin, rewritten into that folder; the others are in dir
+    static char mdir[MAX_MOD][1024]; const char *mdirs[MAX_MOD];
     for (int i = 0; i < n; i++) {
-        module_t *m = &g_mod[i];
-        strlcpy(m->name, names[i], sizeof m->name);
-        read_layout(m, dir);
+        module_t *m = &g_mod[i]; const char *sl = strrchr(names[i], '/');
+        if (sl) { snprintf(mdir[i], sizeof mdir[i], "%.*s", (int)(sl - names[i]), names[i]); mdirs[i] = mdir[i]; g_dm_plugins++; } else mdirs[i] = dir;
+        strlcpy(m->name, sl ? sl + 1 : names[i], sizeof m->name);
+        read_layout(m, mdirs[i]);
     }
+#if !TARGET_OS_IPHONE
+    if (g_dm_plugins) {
+        size_t need = 0x20000;   // (the stand-in rtld and its gap)
+        for (int i = 0; i < n; i++) { char pth[1100]; struct stat st; snprintf(pth, sizeof pth, "%s/%s.patched.bin", mdirs[i], g_mod[i].name);
+            size_t len = g_mod[i].patch_off < 0 ? (size_t)-g_mod[i].patch_off + g_mod[i].image_size : (!stat(pth, &st) ? (size_t)st.st_size : 0);
+            need += ((len + 0xFFFF) & ~(size_t)0xFFFF) + 0x20000; }
+        need += 0x1000000;
+        uint8_t *r = mmap(NULL, need, PROT_NONE, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
+        if (r == MAP_FAILED) LOG("[RED] plugins: no block of %#zx for the modules: mapped anywhere", need);
+        else {
+            g_fake_rtld = mmap(r, 0xC000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0);
+            if (g_fake_rtld == MAP_FAILED) g_fake_rtld = NULL;
+            else {   // code page: +4 = MOD0's offset (exlaunch reads it), MOD0 itself all zero; read-only page: the module name record {0, length, "rtld"}
+                uint32_t *c = (uint32_t *)g_fake_rtld; c[0] = 0x14000000u; c[1] = 8; memcpy(g_fake_rtld + 8, "MOD0", 4);
+                uint32_t *ro = (uint32_t *)(g_fake_rtld + 0x4000); ro[0] = 0; ro[1] = 4; memcpy(g_fake_rtld + 0x4008, "rtld", 4);
+                mprotect(g_fake_rtld, 0x8000, PROT_READ); }
+            g_place = r + 0x20000; g_place_end = r + need;
+            LOG("plugins: %d mod code plugin(s); modules placed in Horizon's order from %p", g_dm_plugins, g_place);
+        }
+    }
+#endif
     create_keys();
     for (int i = 0; i < n; i++) {
         module_t *m = &g_mod[i];
-        t = now_ns(); map_image(m, dir); tm += now_ns() - t;   // On return the code area is already read-only+execute; from here on the loader only writes data
+        t = now_ns(); map_image(m, mdirs[i]); tm += now_ns() - t;   // On return the code area is already read-only+execute; from here on the loader only writes data
         if (!i) tsd_check();
         t = now_ns(); parse_dynamic(m); tp += now_ns() - t;
-        t = now_ns(); register_gates(m, dir); tg += now_ns() - t;
+        t = now_ns(); register_gates(m, mdirs[i]); tg += now_ns() - t;
+        if (mdirs[i] != dir) LOG("%s: a mod's code plugin (%s), build %s", m->name, mdirs[i], m->build_id);
         LOG("%s: base %p size %#zx", names[i], m->base, m->size);
         g_nmod++;
     }
@@ -1532,12 +1568,45 @@ void load_modules(const char *dir, const char **names, int n) {
 
 // Plays the role of rtld's InitModules (rtld+0x830): call each module's DT_INIT in forward order of the load list.
 // The timing is decided by nn::init::Start: after nninitStartup and _init_libc2, before nnMain (the 4th argument callback of Start).
+#if defined(__ANDROID__) || defined(__linux__)
+// Mod plugins: a watchdog over a plugin's start-up (exlaunch does its module walk, finds its regions and puts its hooks in there): every 2 s while it runs, where the
+//   starting thread is (a signal samples its pc and lr) and the svcs it made (hle_svc.c dm_plugin_svc_*), so a plugin that hangs says where. Plugins only
+#include <signal.h>
+#include <ucontext.h>
+static volatile uint64_t g_pw_pc, g_pw_lr; static volatile int g_pw_done; static pthread_t g_pw_th;
+extern _Atomic uint64_t dm_plugin_svc_n; extern volatile uint64_t dm_plugin_svc_last[5];
+static void pw_sig(int sig, siginfo_t *si, void *uc_) { (void)sig; (void)si; ucontext_t *uc = uc_; g_pw_pc = uc->uc_mcontext.pc; g_pw_lr = uc->uc_mcontext.regs[30]; }
+static void *pw_main(void *a) {
+    const char *nm = a; uint64_t n0 = 0;
+    for (int k = 0; k < 30 && !g_pw_done; k++) {
+        sleep(2); if (g_pw_done) break;
+        g_pw_pc = 0; pthread_kill(g_pw_th, SIGRTMIN + 9); usleep(50000);
+        char pc[64] = "?", lr[64] = "?"; int dm_addr_module(const void *, char *, size_t);
+        if (!dm_addr_module((void *)(uintptr_t)g_pw_pc, pc, sizeof pc)) snprintf(pc, sizeof pc, "%#llx", (unsigned long long)g_pw_pc);
+        if (!dm_addr_module((void *)(uintptr_t)g_pw_lr, lr, sizeof lr)) snprintf(lr, sizeof lr, "%#llx", (unsigned long long)g_pw_lr);
+        uint64_t n = dm_plugin_svc_n;
+        LOG("[RED] plugins: %s still starting after %d s: at %s (lr %s); %llu svcs since the last line, the last svc %#llx (x0 %#llx x1 %#llx x2 %#llx x3 %#llx)", nm, (k + 1) * 2, pc, lr,
+            (unsigned long long)(n - n0), (unsigned long long)dm_plugin_svc_last[0], (unsigned long long)dm_plugin_svc_last[1], (unsigned long long)dm_plugin_svc_last[2],
+            (unsigned long long)dm_plugin_svc_last[3], (unsigned long long)dm_plugin_svc_last[4]);
+        n0 = n;
+    }
+    return NULL;
+}
+#endif
 void run_module_inits(void) {
     for (int i = 0; i < g_nmod; i++) {
         module_t *m = &g_mod[i];
         if (!m->init) continue;
         LOG("%s: DT_INIT +%#llx (init_array %llu entries)", m->name, m->init, m->init_arraysz / 8);
+#if defined(__ANDROID__) || defined(__linux__)
+        extern int g_dm_plugins; pthread_t wd; int watch = g_dm_plugins && strncmp(m->name, "main", 5) && strncmp(m->name, "sdk", 4);
+        if (watch) { struct sigaction sa = {0}; sa.sa_sigaction = pw_sig; sa.sa_flags = SA_SIGINFO | SA_RESTART; sigaction(SIGRTMIN + 9, &sa, NULL);
+                     g_pw_done = 0; g_pw_th = pthread_self(); if (pthread_create(&wd, NULL, pw_main, m->name)) watch = 0; }
+#endif
         ((void (*)(void))(m->base + m->init))();
+#if defined(__ANDROID__) || defined(__linux__)
+        if (watch) { g_pw_done = 1; pthread_join(wd, NULL); LOG("plugins: %s started", m->name); }
+#endif
     }
 }
 #if defined(__ANDROID__) || defined(__linux__)
