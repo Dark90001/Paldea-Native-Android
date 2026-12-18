@@ -587,7 +587,41 @@ static int pchtxt_apply(module_t *m, uint64_t lim, int64_t p0, int64_t p1, const
     if (applied) LOG("%s: %d patch(es) from %s", m->name, applied, path);
     return applied;
 }
-// the .pchtxt files of one folder, in name order; depth 1 also looks into each mod folder as the Switch emulators lay them out (<mod>/exefs/*.pchtxt, or <mod>/*.pchtxt);
+// One .ips code patch (Atmosphère's exefs_patches format, also read by the Switch emulators from a mod's exefs/): the file is named by the module's build ID in hex (up to
+//   64 characters, the ID's 32 bytes; at least 16 compared, as with @nsobid), then "PATCH" (3-byte offsets, ends with "EOF") or "IPS32" (4-byte offsets, ends with
+//   "EEOF"); each record {offset, big-endian; size u16; size bytes}, or size 0 = a run {count u16, one byte}. Offsets count the 0x100-byte NSO header, as .pchtxt's do.
+//   Same checks as a .pchtxt line, same status file for the Mods page
+static int ips_apply(module_t *m, uint64_t lim, int64_t p0, int64_t p1, const char *path, const char *nm) {
+    if (!m->build_id[0]) return 0;
+    int ps = pt_slot(path); size_t bl = 0; while (hex_nib(nm[bl]) >= 0) bl++;
+    if (ps >= 0 && bl >= 16) g_pt[ps].bid = 1;
+    if (bl < 16 || strncasecmp(nm, m->build_id, bl < 32 ? bl : 32)) return 0;   // another module or version (or not named by a build ID: "nobid")
+    FILE *f = fopen(path, "rb"); if (!f) return 0;
+    if (ps >= 0) g_pt[ps].matched = 1;
+    uint8_t h[5]; int w32 = 0, applied = 0, recs = 0;
+    if (fread(h, 1, 5, f) != 5 || (memcmp(h, "PATCH", 5) && !(w32 = !memcmp(h, "IPS32", 5)))) { LOG("[RED] %s: not an IPS / IPS32 file, skipped", path); if (ps >= 0) g_pt[ps].skipped++; fclose(f); return 0; }
+    for (;;) {
+        uint8_t o[4]; size_t ol = w32 ? 4 : 3;
+        if (fread(o, 1, ol, f) != ol) { LOG("[RED] %s: ends without its end marker after %d record(s)", path, recs); break; }
+        if ((!w32 && !memcmp(o, "EOF", 3)) || (w32 && !memcmp(o, "EEOF", 4))) break;
+        uint64_t addr = w32 ? (uint64_t)o[0] << 24 | (uint64_t)o[1] << 16 | (uint64_t)o[2] << 8 | o[3] : (uint64_t)o[0] << 16 | (uint64_t)o[1] << 8 | o[2];
+        uint8_t sz[2]; if (fread(sz, 1, 2, f) != 2) break;
+        size_t nb = (size_t)sz[0] << 8 | sz[1]; static uint8_t buf[0x10000];   // (the loader runs on one thread)
+        if (nb) { if (fread(buf, 1, nb, f) != nb) { LOG("[RED] %s: record %d cut short", path, recs); if (ps >= 0) g_pt[ps].skipped++; break; } }
+        else { uint8_t rl[3]; if (fread(rl, 1, 3, f) != 3) break; nb = (size_t)rl[0] << 8 | rl[1]; memset(buf, rl[2], nb); }
+        recs++;
+        int64_t off = (int64_t)addr - 0x100;
+        if (!nb) continue;
+        if (off < 0 || (uint64_t)off + nb > lim) { LOG("[RED] %s: record %d: +%#llx (%zu bytes) is outside %s, skipped", path, recs, (unsigned long long)off, nb, m->name); if (ps >= 0) g_pt[ps].skipped++; continue; }
+        if (overlaps_rewrite(m, (uint64_t)off, nb, p0, p1)) { LOG("[RED] %s: record %d: +%#llx is code the host rewrote, skipped", path, recs, (unsigned long long)off); if (ps >= 0) g_pt[ps].skipped++; continue; }
+        memcpy(m->base + off, buf, nb); applied++; mod_page_note(m, (uint64_t)off, nb);
+    }
+    fclose(f);
+    if (ps >= 0) g_pt[ps].applied += applied;
+    if (applied) LOG("%s: %d patch(es) from %s", m->name, applied, path);
+    return applied;
+}
+// the code patches (.pchtxt, .ips) of one folder, in name order; depth 1 also looks into each mod folder as the Switch emulators lay them out (<mod>/exefs/*, or <mod>/*);
 // a mod folder named with a leading "-" or "." is switched off
 static int pchtxt_scan(module_t *m, uint64_t lim, int64_t p0, int64_t p1, const char *d, int depth, int *files) {
     struct dirent **ents = NULL; int n = scandir(d, &ents, NULL, alphasort), total = 0;
@@ -595,6 +629,7 @@ static int pchtxt_scan(module_t *m, uint64_t lim, int64_t p0, int64_t p1, const 
     for (int i = 0; i < n; i++) { const char *nm = ents[i]->d_name; size_t l = strlen(nm); char path[1200]; snprintf(path, sizeof path, "%s/%s", d, nm);
         struct stat st;
         if (l > 7 && !strcasecmp(nm + l - 7, ".pchtxt")) { (*files)++; total += pchtxt_apply(m, lim, p0, p1, path); }
+        else if (l > 4 && !strcasecmp(nm + l - 4, ".ips")) { (*files)++; total += ips_apply(m, lim, p0, p1, path, nm); }
         else if (depth > 0 && nm[0] != '.' && nm[0] != '-' && strcasecmp(nm, "romfs") && !stat(path, &st) && S_ISDIR(st.st_mode)) {
             char ex[1300]; snprintf(ex, sizeof ex, "%s/exefs", path);
             total += pchtxt_scan(m, lim, p0, p1, ex, 0, files) + pchtxt_scan(m, lim, p0, p1, path, 0, files);
@@ -606,7 +641,7 @@ static int pchtxt_scan(module_t *m, uint64_t lim, int64_t p0, int64_t p1, const 
 static int pchtxt_dir(module_t *m, uint64_t lim, int64_t p0, int64_t p1) {
     const char *d = getenv("DM_MODS_DIR"); if (!d || !*d || !m->build_id[0]) return 0;
     int files = 0, total = pchtxt_scan(m, lim, p0, p1, d, 1, &files);
-    if (files) LOG("%s: mods folder %s: %d .pchtxt file(s), %d patch(es) applied to this module", m->name, d, files, total);
+    if (files) LOG("%s: mods folder %s: %d code patch file(s) (.pchtxt, .ips), %d patch(es) applied to this module", m->name, d, files, total);
     return total;
 }
 // Built-in patches. (The 16:9 that PR #48 patched alone, MOVK X9, #0x8e39 / #0x3fe3 at +0x607de8, is a camera object's default aspect, which the game replaces

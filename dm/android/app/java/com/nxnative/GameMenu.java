@@ -1308,14 +1308,19 @@ public final class GameMenu {
     // the path inside the mod folder for a zip entry: from its romfs/ or exefs/ part on; a .pchtxt elsewhere goes to exefs/; anything else is left out
     static String modPath(String p) {
         String[] parts = p.split("/");
+        // macOS's resource-fork copies (__MACOSX/..., ._name) are not the mod's files: several Z-A mods on GameBanana carry __MACOSX/romfs/._* beside their romfs/
+        for (String q : parts) if (q.equals("__MACOSX") || q.startsWith("._")) return null;
         for (int i = 0; i < parts.length - 1; i++) { String q = parts[i].toLowerCase(java.util.Locale.ROOT);
             if (q.equals("romfs") || q.equals("exefs")) { StringBuilder sb = new StringBuilder(q);
                 for (int j = i + 1; j < parts.length; j++) { if (parts[j].equals("..")) return null; sb.append('/').append(parts[j]); } return sb.toString(); } }
-        // a mod packed from the game's own top folders, without a romfs/ above them (Team Seri's Scarlet / Violet mods: world/scene/...): those go under romfs/
-        for (int i = 0; i < parts.length - 1; i++) if (ROMFS_TOPS.contains(parts[i].toLowerCase(java.util.Locale.ROOT))) { StringBuilder sb = new StringBuilder("romfs");
-            for (int j = i; j < parts.length; j++) { if (parts[j].equals("..")) return null; sb.append('/').append(parts[j]); } return sb.toString(); }
-        String last = parts[parts.length - 1];
-        return last.toLowerCase(java.util.Locale.ROOT).endsWith(".pchtxt") && !last.contains("..") ? "exefs/" + last : null;
+        // a mod packed from the game's own top folders, without a romfs/ above them (Team Seri's Scarlet / Violet mods: world/scene/...; Z-A's ik_chara/, ik_pokemon/,
+        //   ik_effect/...: every ik_ folder is one of the game's): those go under romfs/
+        for (int i = 0; i < parts.length - 1; i++) { String q = parts[i].toLowerCase(java.util.Locale.ROOT);
+            if (ROMFS_TOPS.contains(q) || q.startsWith("ik_")) { StringBuilder sb = new StringBuilder("romfs");
+                for (int j = i; j < parts.length; j++) { if (parts[j].equals("..")) return null; sb.append('/').append(parts[j]); } return sb.toString(); } }
+        // loose code patches: .pchtxt (IPSwitch) and .ips / IPS32 named by the build ID (Atmosphère's atmosphere/exefs_patches/<mod>/<build id>.ips) go to exefs/
+        String last = parts[parts.length - 1], ll = last.toLowerCase(java.util.Locale.ROOT);
+        return (ll.endsWith(".pchtxt") || ll.endsWith(".ips")) && !last.contains("..") ? "exefs/" + last : null;
     }
     private static final Set<String> ROMFS_TOPS = new HashSet<>(Arrays.asList("world", "chara", "pokemon", "field", "field_graphic", "ui", "message", "script", "effect",
         "avalon", "ai", "gfx", "obj", "system_resource", "demo", "sound", "shader", "arc", "bin"));
