@@ -82,7 +82,8 @@ final class GraphicsLabBridge {
                     data.putString("renderer", "Vulkan");
                     Bundle result = call("session_start", data);
                     if (result != null && result.getBoolean("ok", false)) {
-                        sessionId = result.getString("session_id", "");
+                        String startedSession = result.getString("session_id", "");
+                        sessionId = startedSession == null ? "" : startedSession;
                         previousFrames = -1L;
                         previousTime = SystemClock.elapsedRealtime();
                         if (!closed && !sessionId.isEmpty()) {
