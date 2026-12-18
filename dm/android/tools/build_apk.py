@@ -119,7 +119,10 @@ def main():
     open(os.path.join(w, 'AndroidManifest.xml'), 'w', encoding='utf-8').write(f'''<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{a.package}" android:versionCode="{a.version}" android:versionName="{a.version_name or "0." + str(a.version)}">
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="35" />
-{''.join(f'    <queries><package android:name="{p}" /></queries>' + chr(10) for p in sorted({f.get('setup_from_app', '') for f in fam} - {''}))}    <uses-permission android:name="android.permission.VIBRATE" />
+    <queries>
+{''.join(f'        <package android:name="{p}" />' + chr(10) for p in sorted({f.get('setup_from_app', '') for f in fam} - {''}))}        <provider android:authorities="com.nxnative.pokemonlegendsza.mali.graphicslab.integration" />
+    </queries>
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
