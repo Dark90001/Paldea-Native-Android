@@ -1,6 +1,6 @@
 # Paldea Native — Pokémon Native integration
 
-Status: **fork confirmed; source audit in progress. No engine or Lab code changed yet.**
+Status: **Lab bridge source integrated; build and device validation pending.**
 
 ## Repository and branch
 
@@ -22,8 +22,8 @@ The source contains a standard shared touch layout (sticks, A/B/X/Y, L/R, ZL/ZR,
 
 1. Compare fork `main` against current upstream before engine changes; preserve GPL-3.0-or-later notices and upstream final-release notice.
 2. Keep Scarlet and Violet reports separate by actual Title ID, even though they share one Android package.
-3. Add an optional, non-blocking Lumiose Graphics Lab bridge using authority `com.nxnative.pokemonlegendsza.mali.graphicslab.integration`, with start/heartbeat/end, retry and stale-session recovery.
-4. Include lightweight FPS, system RAM, process native heap and Android thermal telemetry. Do not label system RAM as GPU VRAM.
+3. Added `GraphicsLabBridge.java`: optional, non-blocking Lab start/heartbeat/end, 15-second start retry, stale-session recovery on `UNKNOWN_SESSION`, and asynchronous provider calls. `GameActivity` starts it after the game activity is alive and closes it during destruction. APK manifest now declares the Lab provider authority inside one `<queries>` block.
+4. Bridge sends frame count/FPS, system available/total RAM, process native heap and Android thermal status. System RAM is not GPU VRAM.
 5. Inventory existing buttons and handlers before changing controls. Preserve working controller/touch behavior.
 6. Build a Debug APK and validate on the Infinix X6873 / Mali-G615 MC6, first with the system driver and then PanVK separately.
 7. Record validation evidence; static inspection is not a successful build or device test.
@@ -37,7 +37,7 @@ The source contains a standard shared touch layout (sticks, A/B/X/Y, L/R, ZL/ZR,
 - [ ] Compare all changed source files against upstream.
 - [ ] Complete button/screen/handler inventory.
 - [ ] Audit Scarlet and Violet profiles separately.
-- [ ] Implement Lab bridge and provider round-trip.
+- [x] Implement optional Lab bridge source, activity lifecycle hooks and manifest provider visibility.\n- [ ] Verify the Lab provider protocol with a real installed Lab build and round-trip.
 - [ ] Add focused tests/build checks.
 - [ ] Build Debug APK.
 - [ ] Validate launch, gameplay, controls, FPS, memory, thermals and graphics on device.
@@ -46,3 +46,4 @@ The source contains a standard shared touch layout (sticks, A/B/X/Y, L/R, ZL/ZR,
 ## Repository hygiene
 
 Do not commit game dumps, extracted game content, keys, patched game modules, shader packs derived from game content, APKs or signing keys. Keep work on this branch until reviewed.
+\n\n## Latest implementation notes\n\n- Working branch commit sequence: `75b8412` (bridge source), `4ef05c8` (activity lifecycle), `71b2abb` (manifest provider visibility).\n- The three integration-critical source files (`GameActivity.java`, `build_apk.py`, `touch_ui.c`) were compared with upstream `simipoB/Paldea-Native-Android` at the time of work and their blob SHAs matched; no upstream code refresh was needed.\n- Static source checks confirmed bridge start/heartbeat/end, stale-session recovery, telemetry fields, activity start/close hooks, and exactly one manifest `<queries>` element. These checks are not a Java compile, APK build, provider round-trip or device validation.\n- Next: inspect Scarlet/Violet profile routing and provider schema, run the repository build/CI, then validate separate reports by Title ID on device.\n
