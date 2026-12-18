@@ -194,7 +194,7 @@ typedef struct nr_img {
     uint64_t stamp, seen; const void *span;   // (CPU-filled: the dirty-page generation of the uploaded content, the last check, its tracked range: nr_img_ready)
     VkImageUsageFlags usage; VkImageCreateFlags cflags; uint8_t fixed; VkFormat twin;   // (cflags: as made, for imageless framebuffers, nr_rp.c)
       // fixed: 1 not mutable, 2 views only in fmt / twin (a format list: keeps Adreno's UBWC, Mali's AFBC)
-    uint64_t st_fr; int st_lastp; uint8_t st_n, st_kcur, wr_k; uint32_t st_id;   // (stores left out, nr_exec.c: this frame's count of passes drawing into it, the current one's k, the last writer's k)
+    uint64_t st_fr; int st_lastp; uint8_t st_n, st_kcur, wr_k; uint32_t st_id, wr_sig;   // (stores left out, nr_exec.c: this frame's count of passes drawing into it, the current one's k, the last writer's k, its pass's set of targets)
     int wr_p; uint8_t wr_s, wr_skipped;   // the pass that last drew into it (its place in the frame + 1, 0 none), the attachment slot, whether its store was left out (nr_exec.c)
     nr_view *views; int nviews;
     struct nr_img *next;
@@ -228,7 +228,8 @@ static inline float nr_img_sy(const nr_img *x) { return x && x->scaled ? (float)
 nr_img *nr_img_twin(nr_img *x);               // x at the game's size (x itself when it is not scaled; NULL: not made)
 void nr_img_twin_sync(VkCommandBuffer cb, nr_img *x, uint32_t lvl, int to_twin);   // a level (all layers) blitted between x and its twin, barriers around
 void nr_img_read(nr_img *x);        // nr_exec.c: x's content is used (sampled, copied, loaded, shown): the pass that drew it must keep its store
-int nr_st_pass_next(void); int nr_st_skip_at(int pidx, int slot, const nr_img *x, uint32_t fmt); void nr_st_wrote(int pidx, int slot, nr_img *x, uint32_t fmt, int skipped);   // (the same for the game renderer's passes, gr_vk.c)
+int nr_st_pass_next(void); int nr_st_skip_at(int pidx, int slot, const nr_img *x, uint32_t fmt, uint32_t sig); void nr_st_wrote(int pidx, int slot, nr_img *x, uint32_t fmt, int skipped, uint32_t sig);   // (the same for the game renderer's passes, gr_vk.c)
+uint32_t nr_st_sig(const void *const mem[9]);   // (nr_exec.c: a pass's set of targets, colour 0-7 and depth, as the stores-left-out table keeps it; sig of nr_st_skip_at / nr_st_wrote)
 void nr_img_overwritten(nr_img *x); // written outside a pass (copy, clear, storage): as a read (it may be partial), and no pass is its writer now
 int nr_bc_gpu_on(void);            // (nr_core.c: the BC layer converts BC textures on the GPU)
 void nr_tex_pre_test_flush(void);   // (DM_NR_PREUPLOAD_TEST: nr_tex.c)

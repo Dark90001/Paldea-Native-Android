@@ -1,6 +1,6 @@
 # Troubleshooting Paldea Native
 
-What to do when Pokémon Scarlet and Violet doesn't start, looks wrong or runs badly on your phone. Written for Paldea Native **1.1.8**.
+What to do when Pokémon Scarlet and Violet doesn't start, looks wrong or runs badly on your phone. Written for Paldea Native **1.1.12**.
 
 Paldea Native's issue page is closed, so this page is the main help. Work through **First steps** before anything else, then find your phone's graphics chip below.
 
@@ -70,7 +70,7 @@ Arm's own Mali driver causes most Mali problems. The **PanVK** driver is the usu
 | Problem | What to try |
 | --- | --- |
 | Missing or broken objects | Try **PanVK** (☰ → System → Graphics driver). Newer Malis (G610 and later, Immortalis) work best with **faux123's PanVK**; older ones with **FristOneRR's PanVK**. |
-| Stutter while walking around | Your GPU converts the game's textures while you play. Since 1.1.8 that work is spread out to one small piece per frame. Textures **Half** helps further. |
+| Stutter while walking around | Since 1.1.12, setup converts the game's textures once for GPUs without BC support (Mali, Xclipse, PowerVR) and keeps them, so little is left to convert while you play. Setup takes longer and needs more space: up to 8 GB (12 GB where 32 GB or more are free). With less than 4 GB free it skips this step, and textures are converted as the game first loads them. A game set up with an older version gets the step at its next start. Textures **Half** helps further. |
 | The game closes at the same spot every start | Since 1.1.8 the app skips the shader the driver crashes on. Update the app if you are on an older version. |
 
 ### Xclipse (Samsung Exynos)
@@ -79,7 +79,7 @@ Use the phone's own driver: Turnip and PanVK don't run on Xclipse.
 
 | Problem | What to try |
 | --- | --- |
-| Stutter while walking around | Your GPU converts the game's textures while you play. Since 1.1.8 that work is spread out. Textures **Half** helps further. |
+| Stutter while walking around | Since 1.1.12, setup converts the game's textures for your GPU once and keeps them (see Mali above). Textures **Half** helps further. |
 
 ### PowerVR (some Dimensity, Google Tensor G5)
 
@@ -118,11 +118,11 @@ Use the phone's own driver: Turnip and PanVK don't run on Xclipse.
 
 ## The older engine
 
-If the picture is wrong or the game crashes with the new renderer and nothing above helps, the older engine is still included. Add the line `DM_RENDERER=old` to `env.txt` in `Android/data/com.nxnative.pokemonviolet/files`, then restart the game. Remove the line to go back. The app also switches by itself on phones where the new renderer can't run.
+If the picture is wrong or the game crashes with the new renderer and nothing above helps, the older engine is still included: ☰ → Performance → **Graphics engine** → **Older**, then restart the game. **Auto** goes back. If the game doesn't get far enough to open ☰, add the line `DM_RENDERER=old` to `env.txt` in `Android/data/com.nxnative.pokemonviolet/files` (for Scarlet, in its `0100A3D008C5C000` folder there) and restart the game; remove the line to go back. Pokémon Scarlet, Switch 2 Edition has no older engine. The app also switches by itself on phones where the new renderer can't run.
 
 ## If nothing helps
 
-☰ → System → **Make a debug report** saves your logs and your phone's GPU and driver details in one ZIP in `Download/`. It contains no game files or saves. Give it to someone helping you, for example in a community thread about Paldea Native. If the app opens a GitHub page afterwards, you can close it: the issue page is closed, and the ZIP is already saved.
+☰ → System → **Make a debug report** saves your logs and your phone's GPU and driver details in one ZIP in `Download/` (`PokemonViolet-debug-report.zip` or `PokemonScarlet-…`), and the app shows where it saved it. It contains no game files or saves. Give it to someone helping you, for example in a community thread about Paldea Native.
 
 The logs are also in `Documents/Paldea Native/Logs/`. After a crash, the `…-log-previous.txt` file is the run that crashed.
 

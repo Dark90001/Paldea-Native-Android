@@ -203,7 +203,7 @@ int gr_vk_inline(void);   // (inline mode, below)
 
 // ---------- Passes (as nr_exec.c's pass_begin, its contents from secondaries) ----------
 static struct { int open, rp, pidx, stw, narrow, dsw, dsr; uint8_t skip[9]; uint32_t cfmt[8], dfmt; int ncolor, hd, hs; uint32_t w, h, layers, samples; nr_img *ax[9]; uint32_t aw[9], ah[9], al[9];
-                float scx, scy; int scaled; int anystw, shrunk; uint16_t none_m, wr_m; int32_t ar[4], u[4]; const void *rtmem[9]; int again; int defer, dsplit, hbad; int lay_on; uint32_t lay, lay_lvl; } P;   // (tile levers, below: slots begun with store NONE, slots written, the render area, the union drawn, a restart's second part)   // (resolution scale, nr_exec.c's: the attachments' own size over the game's; viewports, scissors and clears are multiplied by it)   // (rp: begun as a render pass, nr_rp.c)
+                float scx, scy; int scaled; int anystw, shrunk; uint32_t stsig; uint16_t none_m, wr_m; int32_t ar[4], u[4]; const void *rtmem[9]; int again; int defer, dsplit, hbad; int lay_on; uint32_t lay, lay_lvl; } P;   // (tile levers, below: slots begun with store NONE, slots written, the render area, the union drawn, a restart's second part)   // (resolution scale, nr_exec.c's: the attachments' own size over the game's; viewports, scissors and clears are multiplied by it)   // (rp: begun as a render pass, nr_rp.c)
 // ---------- Loads left out (DM_GR_LOADSKIP, ld_cover below; before 12-09 learnt over 3 frames per place, with a wrong frame when a place changed)
 static uint64_t g_ld_skipped;
 static int ldskip_mode(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_GR_LOADSKIP"); v = e ? atoi(e) : 0; if (v) NLOG("[gr] loads left out (DM_GR_LOADSKIP=%d)%s", v, v == 2 ? ": as magenta, a test" : ""); } return v; }
@@ -564,7 +564,7 @@ static int pass_begin_(const p_set_rt *rt, const p_clear_color *clears, int ncle
     memset(P.rtmem, 0, sizeof P.rtmem); for (int i = 0; rt && i < rt->n && i < 8; i++) P.rtmem[i] = rt->color[i] ? rt->color[i]->mem : NULL; P.rtmem[8] = rt && rt->depth ? rt->depth->mem : NULL;
     P.again = g_again.on && !memcmp(g_again.mem, P.rtmem, sizeof P.rtmem); g_again.on = 0;   // (a restart: this place again, not a new one)
     { extern int gr_rt_is_shadow(const p_set_rt *rt) __attribute__((weak));   // (a shadow map: no place in the table; drawn every other frame (gr_exec.c shadow_skip), it would shift every later pass's place)
-      P.pidx = P.again ? g_again.pidx : gr_rt_is_shadow && gr_rt_is_shadow(rt) ? -1 : nr_st_pass_next(); } memset(P.skip, 0, sizeof P.skip);   // (stores left out: nr_exec.c's table, this pass's place in the frame)
+      P.pidx = P.again ? g_again.pidx : gr_rt_is_shadow && gr_rt_is_shadow(rt) ? -1 : nr_st_pass_next(); } memset(P.skip, 0, sizeof P.skip); P.stsig = nr_st_sig(P.rtmem);   // (its set of targets: nr_exec.c st_find)   // (stores left out: nr_exec.c's table, this pass's place in the frame)
     VkRenderingAttachmentInfo ca[8], da, sa; memset(ca, 0, sizeof ca);
     for (int i = 0; rt && i < rt->n && i < 8; i++) {
         ca[i] = (VkRenderingAttachmentInfo){ .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO, .imageLayout = VK_IMAGE_LAYOUT_GENERAL, .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD, .storeOp = VK_ATTACHMENT_STORE_OP_STORE };
@@ -573,7 +573,7 @@ static int pass_begin_(const p_set_rt *rt, const p_clear_color *clears, int ncle
         if (!v || !(x->aspect & VK_IMAGE_ASPECT_COLOR_BIT)) continue;
         P.ncolor = i + 1; ca[i].imageView = v; P.cfmt[i] = f; P.samples = x->samples; P.ax[i] = x; x->sgsr_ok = 0;   /* (drawn into: its SGSR twin is old, as nr_exec.c pass_begin; 12-09: left set, Scarlet's 3D froze after the first resolution step while the HUD moved) */ P.aw[i] = w; P.ah[i] = h; P.al[i] = l;   // (the count ends at the last real target, as the pipelines': nr_exec.c)
         for (int k = 0; k < nclear; k++) if (clears[k].index == i) { ca[i].loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR; ca[i].clearValue.color = clear_color(f, clears[k].rgba); }
-        if (nr_st_skip_at(P.pidx, i, x, f)) { ca[i].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE; P.skip[i] = 1; }   // (nothing reads what this pass leaves in it: on a tiler, not written back)
+        if (nr_st_skip_at(P.pidx, i, x, f, P.stsig)) { ca[i].storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE; P.skip[i] = 1; }   // (nothing reads what this pass leaves in it: on a tiler, not written back)
         if (w < P.w) P.w = w; if (h < P.h) P.h = h; if (l < P.layers) P.layers = l;
     }
     { uint32_t l, lv; if (layered_on() && N.out_layer && !lay_block && gr_vk_inline() && !nclear && !(cds && (cds->depth_mask || cds->stencil_mask)) && P.ncolor == 1 && P.ax[0] && P.al[0] == 1 && lay_view_one(rt, P.ax[0], &l, &lv)) {
@@ -600,7 +600,7 @@ static int pass_begin_(const p_set_rt *rt, const p_clear_color *clears, int ncle
     if (cds && cds->stencil_mask) { sa.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR; sa.clearValue.depthStencil = (VkClearDepthStencilValue){ cds->depth, (uint32_t)cds->stencil }; }
     if (P.ax[8] && ((P.hd && da.loadOp == VK_ATTACHMENT_LOAD_OP_LOAD) || (P.hs && sa.loadOp == VK_ATTACHMENT_LOAD_OP_LOAD))) nr_img_read(P.ax[8]);
     P.dsw = (P.hd && da.loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR) || (P.hs && sa.loadOp == VK_ATTACHMENT_LOAD_OP_CLEAR); P.dsr = 0;   // (gr_vk_hazard: depth / stencil written in this pass, sampled in it)
-    if (P.ax[8] && nr_st_skip_at(P.pidx, 8, P.ax[8], P.dfmt)) { da.storeOp = sa.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE; P.skip[8] = 1; }
+    if (P.ax[8] && nr_st_skip_at(P.pidx, 8, P.ax[8], P.dfmt, P.stsig)) { da.storeOp = sa.storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE; P.skip[8] = 1; }
     // loads left out where the first draw covers the target (ld_cover; DM_GR_LOADSKIP)
     if (ldskip_mode() && !P.lay_on) { uint8_t cov = ld_cover();
         for (int i = 0; i < P.ncolor; i++) if ((cov >> i & 1) && ca[i].imageView && ca[i].loadOp == VK_ATTACHMENT_LOAD_OP_LOAD) { g_ld_skipped++;
@@ -666,7 +666,7 @@ void gr_vk_pass_end(void) { if (!P.open) return; dc_forget();
         else if (!P.again && t->seen < 60000) t->seen++;
         t->wrote |= P.wr_m; rect_join(t->u, P.u); if (P.dsplit) t->disp = 1; }
     P.defer = 0; nr_mw_pass_end(P.ax, P.cfmt, (uint32_t)(g_gr_draws - g_pass_draws0));   // (nr_mali.c: the white-screen check, Q_MALI_WHITE_CHECK)
-    for (int k = 0; k < 9; k++) if (P.ax[k] && !(P.none_m >> k & 1)) nr_st_wrote(P.pidx, k, P.ax[k], k == 8 ? P.dfmt : P.cfmt[k], P.skip[k]); }   // (what this pass drew, for the stores left out; a target left as it was (store NONE) still holds what its last writer stored)
+    for (int k = 0; k < 9; k++) if (P.ax[k] && !(P.none_m >> k & 1)) nr_st_wrote(P.pidx, k, P.ax[k], k == 8 ? P.dfmt : P.cfmt[k], P.skip[k], P.stsig); }   // (what this pass drew, for the stores left out; a target left as it was (store NONE) still holds what its last writer stored)
 // gr_exec.c: a barrier while the pass is open (DM_GR_BARKEEP): 1 when the pass may stay open over it, the barrier then due at its end. Inside a pass the GPU keeps
 //   draw order for attachment writes, depth / stencil tests and blending; what a barrier between draws is still for is a later draw reading what an earlier one
 //   wrote other than through the attachments: as a texture (gr_vk_hazard ends the pass for any read of the open pass's own targets) or as storage (a pass in

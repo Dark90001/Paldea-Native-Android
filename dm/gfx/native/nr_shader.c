@@ -412,6 +412,19 @@ static nr_shader *shader_load(const uint8_t key[8]) {
         if (lv > 0) { size_t nw; unsigned nr = 0; uint32_t *rc = spv_relaxed(code, ns / 4, lv, &nw, &nr); if (rc) { free(code); code = rc; ns = nw * 4; }
             static unsigned nfs, nrel, nnone; nfs++; nrel += nr; nnone += !rc;   // (under g_shload)
             if (nfs == 64 || nfs == 512 || nfs == 4096) NLOG("fragment shaders: %u loaded, %u ops at 16 bits, %u left all 32-bit", nfs, nrel, nnone); } }
+    // DM_NR_PROBE (a test, off; 12-17): the older engine's DM_VK_PROBE for this renderer, in every fragment shader (nvn_spv.c spv_probe): the same words (samples,
+    //   inputs, div, output, mul, add, fma clamp that kind; nanfix / nantex turn NaN into 0 in what is written / in every texture sample) and nanmark: a NaN or
+    //   infinity written to an output becomes 1.0 (a whole vector magenta), so a surface a NaN drew black shows bright (Scarlet's black grass blades by rocks:
+    //   nanmark bright = a NaN reaches that surface's output; nantex fixes it = the NaN comes from a texture another pass wrote). Needs float controls (the log's
+    //   "the Switch's float rules written in" without "no float controls"), else a driver may take isnan as false
+    if (st == 1) {
+        static int pm = -1; if (pm < 0) { const char *e = getenv("DM_NR_PROBE"); int m = 0;
+            if (e && *e) m = (strstr(e, "samples") ? PROBE_SAMPLES : 0) | (strstr(e, "inputs") ? PROBE_INPUTS : 0) | (strstr(e, "div") ? PROBE_DIV : 0) | (strstr(e, "output") ? PROBE_OUTPUT : 0)
+                           | (strstr(e, "mul") ? PROBE_MUL : 0) | (strstr(e, "add") ? PROBE_ADD : 0) | (strstr(e, "fma") ? PROBE_FMA : 0)
+                           | (strstr(e, "nanfix") ? NAN_FIX_OUT : 0) | (strstr(e, "nantex") ? NAN_FIX_TEX : 0) | (strstr(e, "nanmark") ? NAN_MARK_OUT : 0);
+            if (m) NLOG("fragment shaders: DIAGNOSTIC DM_NR_PROBE=%s (mask %#x)", e, m);
+            pm = m; }   // (under g_shload: loads are serialised)
+        if (pm) { size_t nw; uint32_t *pc = spv_probe(code, ns / 4, &nw, (unsigned)pm); if (pc) { free(code); code = pc; ns = nw * 4; } } }
     if (N.props.apiVersion < VK_API_VERSION_1_1) patch(&code, &ns, spv_to_10);   // (a Vulkan 1.0 GPU takes SPIR-V 1.0 only (VUID-VkShaderModuleCreateInfo-pCode-08737): the older engine's converter, nvn_spv.c; its variants are made from this)
     spv_dump(code, ns);
     VkShaderModuleCreateInfo ci = { .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, .codeSize = ns, .pCode = code };

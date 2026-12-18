@@ -35,7 +35,7 @@ uint32_t *spv_layer_varying(const uint32_t *code, size_t words, uint32_t loc, si
 // gl_Layer writes made less specialization constant SPV_LAYER_BIAS_SPEC_ID (int, default 0): a layered pass drawn a group of layers at a time (Arm's own driver: 8 at most)
 #define SPV_LAYER_BIAS_SPEC_ID 0x4C42u
 uint32_t *spv_layer_bias(const uint32_t *code, size_t words, uint32_t spec_id, uint32_t cap, size_t *out_words);   // (cap: a vertex outside the group's layers clipped; 0 not)
-enum { PROBE_SAMPLES = 1, PROBE_INPUTS = 2, PROBE_DIV = 4, PROBE_OUTPUT = 8, PROBE_MUL = 16, PROBE_ADD = 32, PROBE_FMA = 64, NAN_FIX_OUT = 128, NAN_FIX_TEX = 256 };
+enum { PROBE_SAMPLES = 1, PROBE_INPUTS = 2, PROBE_DIV = 4, PROBE_OUTPUT = 8, PROBE_MUL = 16, PROBE_ADD = 32, PROBE_FMA = 64, NAN_FIX_OUT = 128, NAN_FIX_TEX = 256, NAN_MARK_OUT = 512 };
 uint32_t *spv_probe(const uint32_t *code, size_t words, size_t *out_words, unsigned mask);   // diagnostic clamps in fragment shaders (DM_VK_PROBE)
 uint32_t *spv_swap_out01(const uint32_t *code, size_t words, size_t *out_words);   // fragment outputs at locations 0 and 1 swapped (dual-source blending emulated)
 // Drops capabilities / extensions / execution modes a shader declares but never uses (Float64, fragment shader interlock), in place; returns the new length in words

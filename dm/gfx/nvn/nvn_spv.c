@@ -1511,11 +1511,13 @@ uint32_t *spv_clamp_zero(const uint32_t *code, size_t words, size_t *out_words) 
 // (FAdd, FSub), PROBE_FMA (GLSL Fma). Not a probe but a fix: NAN_FIX_OUT turns a NaN stored to an output into 0 (infinities into ±65504, other values kept), NAN_FIX_TEX
 // the same on every texture sample, so a NaN written by one pass can't spread through the passes that read it (#215: NaN reaches the lit scene's target)
 // NClamp also turns a NaN into the low bound. The result keeps its id: each op is emitted under a new one and the clamp takes the old. NULL when nothing matched
+// NAN_MARK_OUT (a test, 12-17: Scarlet's black grass blades by rocks): a NaN or infinity in a value stored to an output turns that value into a marker: a whole vector
+// (1, 0, 1, 1), magenta; a single component (the translator stores outputs a component at a time) 1.0. A surface that a NaN drew black then shows bright or pink
 uint32_t *spv_probe(const uint32_t *code, size_t words, size_t *out_words, unsigned mask) {
     enum { OpExtInstImport = 11, OpExtInst = 12, OpTypeFloat = 22, OpTypeVector = 23, OpTypePointer = 32, OpConstant = 43, OpConstantComposite = 44, OpFunction = 54,
            OpVariable = 59, OpLoad = 61, OpStore = 62, OpFDiv = 136, NClamp = 81, Input = 1, Output = 3 };
     if (words < 5 || code[0] != 0x07230203u || !mask) return NULL;
-    uint32_t bound = code[3], glsl = 0, tf32 = 0; size_t first_fn = 0, hits = 0;
+    uint32_t bound = code[3], glsl = 0, tf32 = 0, tbool = 0, bvec[5] = { 0 }; size_t first_fn = 0, hits = 0;
     if (!bound || bound > (1u << 22)) return NULL;
     uint8_t *width = calloc(bound, 1), *inptr = calloc(bound, 1), *invar = calloc(bound, 1);   // float types by id (1 scalar, 2-4 vectors); Input pointers; Input variables
     uint32_t *outptr = calloc(bound, 4), *outty = calloc(bound, 4);   // Output pointer types → their pointee; Output variables / chains into them → the type stored
@@ -1529,13 +1531,16 @@ uint32_t *spv_probe(const uint32_t *code, size_t words, size_t *out_words, unsig
         ((mask & PROBE_ADD) && ((op) == 129 || (op) == 131) && (n) == 5 && (x)[1] < bound && width[(x)[1]]) ? 6 : \
         ((mask & PROBE_FMA) && (op) == OpExtInst && (n) == 8 && glsl && (x)[3] == glsl && (x)[4] == 50 && (x)[1] < bound && width[(x)[1]]) ? 7 : \
         ((mask & NAN_FIX_OUT) && (op) == OpStore && (n) >= 3 && (x)[1] < bound && outty[(x)[1]] && outty[(x)[1]] < bound && width[outty[(x)[1]]]) ? 8 : \
-        ((mask & NAN_FIX_TEX) && (op) >= 87 && (op) <= 96 && (n) >= 5 && (x)[1] < bound && width[(x)[1]]) ? 9 : 0)
+        ((mask & NAN_FIX_TEX) && (op) >= 87 && (op) <= 96 && (n) >= 5 && (x)[1] < bound && width[(x)[1]]) ? 9 : \
+        ((mask & NAN_MARK_OUT) && (op) == OpStore && (n) >= 3 && (x)[1] < bound && outty[(x)[1]] && outty[(x)[1]] < bound && width[outty[(x)[1]]]) ? 10 : 0)
     for (int pass = 0; pass < 2; pass++)
     for (size_t i = 5; i < words;) { uint32_t n = code[i] >> 16, op = code[i] & 0xffff; if (!n || i + n > words) goto none; const uint32_t *x = code + i;
         if (!pass) {
             if (op == OpExtInstImport && n >= 3 && !strncmp((const char *)(x + 2), "GLSL.std.450", 4 * (n - 2))) glsl = x[1];
             else if (op == OpTypeFloat && n >= 3 && x[2] == 32 && x[1] < bound) { if (!tf32) tf32 = x[1]; if (x[1] == tf32) width[x[1]] = 1; }
             else if (op == OpTypeVector && n == 4 && x[1] < bound && tf32 && x[2] == tf32 && x[3] >= 2 && x[3] <= 4) width[x[1]] = (uint8_t)x[3];
+            else if (op == 20 /* OpTypeBool */ && n == 2 && !tbool) tbool = x[1];
+            else if (op == OpTypeVector && n == 4 && tbool && x[2] == tbool && x[3] >= 2 && x[3] <= 4) bvec[x[3]] = x[1];
             else if (op == OpTypePointer && n == 4 && x[1] < bound && x[2] == Input) inptr[x[1]] = 1;
             else if (op == OpVariable && n >= 4 && x[2] < bound && x[1] < bound && inptr[x[1]]) invar[x[2]] = 1;
             else if ((op == 65 || op == 66) && n >= 4 && x[2] < bound && x[3] < bound && invar[x[3]]) invar[x[2]] = 1;   // OpAccessChain / OpInBoundsAccessChain into an input
@@ -1549,8 +1554,8 @@ uint32_t *spv_probe(const uint32_t *code, size_t words, size_t *out_words, unsig
     {   // constants: lo / hi per kind and width
         static const uint32_t lo_bits[10] = { 0, 0xc4800000u, 0xc6800000u, 0xc6800000u, 0xc2800000u, 0xc6800000u, 0xc6800000u, 0xc6800000u, 0xc77fe000u, 0xc77fe000u },
                               hi_bits[10] = { 0, 0x44800000u, 0x46800000u, 0x46800000u, 0x42800000u, 0x46800000u, 0x46800000u, 0x46800000u, 0x477fe000u, 0x477fe000u };   // ±1024, ±16384, output ±64, arithmetic ±16384, NaN fix ±65504
-        uint32_t *o = malloc(4 * (words + hits * 56 + 64)); if (!o) goto none;   // (each: 8 words of clamp, up to 14 of vector bounds; a NaN fix up to 48)
-        uint32_t next = bound, cs[10][5][2], zero = 0; memset(cs, 0, sizeof cs); size_t w = 0;
+        uint32_t *o = malloc(4 * (words + hits * 56 + 128)); if (!o) goto none;   // (each: 8 words of clamp, up to 14 of vector bounds; a NaN fix up to 48, a NaN mark up to 44; the globals 98)
+        uint32_t next = bound, cs[10][5][2], zero = 0, one = 0; memset(cs, 0, sizeof cs); size_t w = 0;
         // NaN fix: v -> NClamp(NMax(v, 0) + NMin(v, 0), -65504, 65504). NMax / NMin return the other operand for a NaN, so a NaN becomes 0 + 0, a finite value
         //   v + 0, and an infinity the half-float limit (no bool types needed, so nothing to add to the globals)
         #define SCRUB(ty, v, out, k) do { uint32_t wd_ = width[ty], z_ = zero, lo_ = cs[k][1][0], hi_ = cs[k][1][1], a_ = next++, b_ = next++, s_ = next++; \
@@ -1567,10 +1572,26 @@ uint32_t *spv_probe(const uint32_t *code, size_t words, size_t *out_words, unsig
             if (i == first_fn) { for (int k = 1; k <= 9; k++) {
                 uint32_t sl = next++, sh = next++; o[w++] = 4u << 16 | OpConstant; o[w++] = tf32; o[w++] = sl; o[w++] = lo_bits[k]; o[w++] = 4u << 16 | OpConstant; o[w++] = tf32; o[w++] = sh; o[w++] = hi_bits[k];
                 cs[k][1][0] = sl; cs[k][1][1] = sh; }
-                zero = next++; o[w++] = 4u << 16 | OpConstant; o[w++] = tf32; o[w++] = zero; o[w++] = 0; }
+                zero = next++; o[w++] = 4u << 16 | OpConstant; o[w++] = tf32; o[w++] = zero; o[w++] = 0;
+                if (mask & NAN_MARK_OUT) {   // (the mark's 1.0, and bool / bvecN where the module has none)
+                    one = next++; o[w++] = 4u << 16 | OpConstant; o[w++] = tf32; o[w++] = one; o[w++] = 0x3f800000u;
+                    if (!tbool) { tbool = next++; o[w++] = 2u << 16 | 20; o[w++] = tbool; }
+                    for (uint32_t q = 2; q <= 4; q++) if (!bvec[q]) { bvec[q] = next++; o[w++] = 4u << 16 | OpTypeVector; o[w++] = bvec[q]; o[w++] = tbool; o[w++] = q; } } }
             int k = i >= 5 ? KIND(x, n, op) : 0;
             if (k == 8) {   // NaN fix on the value stored to an output; the store takes the fixed value
                 uint32_t c = next++; SCRUB(outty[x[1]], x[2], c, 8); memcpy(o + w, x, 4 * n); o[w + 2] = c; w += n;
+            } else if (k == 10) {   // NaN mark on the value stored to an output: any NaN / infinity in it -> the marker; the store takes the result
+                uint32_t ty = outty[x[1]], wd = width[ty], v = x[2], B = wd > 1 ? bvec[wd] : tbool, a = next++, b = next++, c = next++, any = c, r = next++;
+                o[w++] = 4u << 16 | 156 /* OpIsNan */; o[w++] = B; o[w++] = a; o[w++] = v;
+                o[w++] = 4u << 16 | 157 /* OpIsInf */; o[w++] = B; o[w++] = b; o[w++] = v;
+                o[w++] = 5u << 16 | 166 /* OpLogicalOr */; o[w++] = B; o[w++] = c; o[w++] = a; o[w++] = b;
+                uint32_t cond = c, mk = one;
+                if (wd > 1) { any = next++; cond = next++; mk = next++;
+                    o[w++] = 4u << 16 | 154 /* OpAny */; o[w++] = tbool; o[w++] = any; o[w++] = c;
+                    o[w++] = (3u + wd) << 16 | 80; o[w++] = B; o[w++] = cond; for (uint32_t q = 0; q < wd; q++) o[w++] = any;
+                    o[w++] = (3u + wd) << 16 | 80; o[w++] = ty; o[w++] = mk; for (uint32_t q = 0; q < wd; q++) o[w++] = q == 1 ? zero : one; }
+                o[w++] = 6u << 16 | 169 /* OpSelect */; o[w++] = ty; o[w++] = r; o[w++] = cond; o[w++] = mk; o[w++] = v;
+                memcpy(o + w, x, 4 * n); o[w + 2] = r; w += n;
             } else if (k == 9) {   // NaN fix on a texture sample: the sample under a new id, the fix under the old
                 uint32_t ty = x[1], res = x[2], m = next++; memcpy(o + w, x, 4 * n); o[w + 2] = m; w += n; SCRUB(ty, m, res, 9);
             } else if (k == 4) {   // the value stored to an output, clamped first; the store then takes the clamp
