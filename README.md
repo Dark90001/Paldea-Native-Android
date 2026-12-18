@@ -4,6 +4,9 @@
 
 **Pokémon Scarlet and Violet (Switch, update 4.0.0) running natively on Android.** This is not emulation. The game's own ARM64 code runs on the phone, and its graphics are drawn by a native Vulkan renderer. Paldea Native is built on the [Galar Native](https://github.com/simipoB/Galar-Native-Android) engine.
 
+> [!CAUTION]
+> **This project is discontinued.** 1.1.13 (December 18, 2026) is the last release: there will be no more updates or fixes. The app, its releases and the code stay available as they are. Thank you for playing and for every report.
+
 > [!NOTE]
 > **Version 1.1** is current: [download it](https://github.com/simipoB/Paldea-Native-Android/releases/latest). It adds a new native Vulkan renderer. On a Galaxy S25+ (Snapdragon 8 Elite, Adreno 830), Scarlet and Violet hold a locked 30 fps in the field, in battles and in cutscenes. Other phones may behave differently: see [Compatibility](#compatibility).
 
