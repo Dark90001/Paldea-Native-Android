@@ -41,7 +41,7 @@
     },
     {
       "id": "lumiose",
-      "repository": "Dark90001/Lumiose-Native-Android",
+      "repository": "Dark90001/Lumiose-Native-Mali",
       "ref": "main",
       "library": "libnxnative_lumiose.so",
       "activity": "com.nxnative.hub.LumioseGameActivity",
