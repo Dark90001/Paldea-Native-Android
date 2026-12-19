@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "architecture": "one-apk-multiple-native-engines",
+  "process_isolation": true,
+  "engines": [
+    {
+      "id": "galar",
+      "repository": "Dark90001/Galar-Native-Android",
+      "ref": "main",
+      "library": "libnxnative_galar.so",
+      "activity": "com.nxnative.hub.GalarGameActivity",
+      "process": ":galar",
+      "title_ids": [
+        "01008DB008C2C000",
+        "0100ABF008968000"
+      ]
+    },
+    {
+      "id": "arceus",
+      "repository": "Dark90001/Arceus-Native-Android",
+      "ref": "main",
+      "library": "libnxnative_arceus.so",
+      "activity": "com.nxnative.hub.ArceusGameActivity",
+      "process": ":arceus",
+      "title_ids": [
+        "01001F5010DFA000"
+      ]
+    },
+    {
+      "id": "paldea",
+      "repository": "Dark90001/Paldea-Native-Android",
+      "ref": "integration/paldea-lumiose-lab",
+      "library": "libnxnative_paldea.so",
+      "activity": "com.nxnative.hub.PaldeaGameActivity",
+      "process": ":paldea",
+      "title_ids": [
+        "01008F6008C5E000",
+        "0100A3D008C5C000",
+        "0400A3D008C5C000"
+      ]
+    },
+    {
+      "id": "lumiose",
+      "repository": "Dark90001/Lumiose-Native-Mali",
+      "ref": "main",
+      "library": "libnxnative_lumiose.so",
+      "activity": "com.nxnative.hub.LumioseGameActivity",
+      "process": ":lumiose",
+      "title_ids": [
+        "0100F43008C44000"
+      ]
+    }
+  ],
+  "shared_components": {
+    "setup_activity": "com.nxnative.SetupActivity",
+    "graphics_lab_bridge": "com.nxnative.GraphicsLabBridge",
+    "hub_activity": "com.nxnative.hub.HubActivity"
+  },
+  "build_policy": {
+    "compile_each_engine_from_its_own_source": true,
+    "never_overwrite_engine_libraries_with_same_basename": true,
+    "validate_elf_dependencies_before_packaging": true,
+    "validate_shader_chain_per_engine": true,
+    "validate_all_native_libraries_16k": true,
+    "no_ci_dispatch_without_explicit_user_approval": true
+  }
+}
