@@ -53,7 +53,7 @@ def main() -> int:
 
     all_titles: list[str] = []
     for engine in engines:
-        if not re.fullmatch(r"lib[a-z0-9_]+\\.so", engine["library"]):
+        if not re.fullmatch(r"lib[a-z0-9_]+\.so", engine["library"]):
             fail(f"{engine['id']}: invalid library filename")
         if not engine["process"].startswith(":"):
             fail(f"{engine['id']}: process must be private (start with ':')")
